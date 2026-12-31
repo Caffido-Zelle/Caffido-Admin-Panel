@@ -1,6 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider, useRouterState } from '@tanstack/react-router';
 import {
-  Armchair, LifeBuoy, Bell, Mail, Bike, Boxes, Calculator, ClipboardList, Globe, LayoutDashboard, LineChart, Megaphone, Gift, Settings as SettingsIcon, Users, Loader2, LogOut, Menu as MenuIcon, Moon,  Store, Sun, UserCog, UtensilsCrossed, X,
+  Armchair, LifeBuoy, Smartphone, Bell, Mail, Bike, Boxes, Calculator, ClipboardList, Globe, LayoutDashboard, LineChart, Megaphone, Gift, Settings as SettingsIcon, Users, Loader2, LogOut, Menu as MenuIcon, Moon,  Store, Sun, UserCog, UtensilsCrossed, X,
 } from 'lucide-react';
 import { type ComponentType, useState, useSyncExternalStore } from 'react';
 import { Logo } from './components/Logo';
@@ -23,6 +23,7 @@ import { MarketingPage } from './pages/Marketing';
 import { RewardsPage } from './pages/Rewards';
 import { AnalyticsPage } from './pages/Analytics';
 import { NotificationsPage } from './pages/Notifications';
+import { AppPopupPage } from './pages/AppPopup';
 import { EmailsPage } from './pages/Emails';
 import { SettingsPage } from './pages/Settings';
 import { SupportPage } from './pages/Support';
@@ -43,6 +44,7 @@ const NAV: Nav[] = [
   { to: '/marketing', label: 'Marketing', icon: Megaphone, perm: 'marketing.manage', page: MarketingPage },
   { to: '/rewards', label: 'Rewards & games', icon: Gift, perm: 'marketing.manage', page: RewardsPage },
   { to: '/notifications', label: 'Notifications', icon: Bell, perm: 'marketing.manage', page: NotificationsPage },
+  { to: '/app-popup', label: 'App pop-up', icon: Smartphone, perm: 'marketing.manage', page: AppPopupPage },
   { to: '/emails', label: 'Emails', icon: Mail, perm: 'settings.manage', page: EmailsPage },
   { to: '/analytics', label: 'Analytics', icon: LineChart, perm: 'reports.read', page: AnalyticsPage },
   { to: '/website', label: 'Website', icon: Globe, perm: 'pagebuilder.manage', page: WebsitePage },

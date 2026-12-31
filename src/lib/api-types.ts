@@ -16176,6 +16176,692 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/site/app-popup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The "get the app" pop-up to show now, if any, and the store links
+         * @description Public.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            popup: {
+                                /**
+                                 * @description Bottom sheet, centre card, or a small bar at the top
+                                 * @enum {string}
+                                 */
+                                layout: "sheet" | "card" | "bar";
+                                title: string;
+                                text: string;
+                                /** @description When the app isn’t installed, or we can’t tell */
+                                getButton: string;
+                                /** @description When the phone says the app is installed */
+                                openButton: string;
+                                closeButton: string;
+                                /** @description On iPhones, until there is an App Store link */
+                                comingSoon: {
+                                    on: boolean;
+                                    title: string;
+                                    text: string;
+                                };
+                                colors: {
+                                    background: string;
+                                    text: string;
+                                    button: string;
+                                    buttonText: string;
+                                };
+                                pages: ("home" | "menu" | "items" | "deals" | "other" | "checkout")[];
+                                delaySeconds: number;
+                                /** @description After closing it, stay away this many days; 0 for once per visit */
+                                everyDays: number;
+                                imageUrl: string | null;
+                            } | null;
+                            stores: {
+                                android: string;
+                                ios: string | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/app-popup/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count a view or tap (nothing about the visitor is kept)
+         * @description Public. Rate limit group: quote.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        event: "view" | "open" | "store" | "close";
+                        /** @enum {string} */
+                        platform: "android" | "ios";
+                    };
+                };
+            };
+            responses: {
+                /** @description No content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/site/app-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Contents of the two .well-known files that let phones open caffido.pk links in the app
+         * @description Public.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            appId: string;
+                            assetLinks: {
+                                [key: string]: unknown;
+                            }[];
+                            appleAppSiteAssociation: {
+                                [key: string]: unknown;
+                            };
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/app-popup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The website’s app pop-up, links and counts
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            settings: {
+                                /**
+                                 * @description Bottom sheet, centre card, or a small bar at the top
+                                 * @enum {string}
+                                 */
+                                layout: "sheet" | "card" | "bar";
+                                title: string;
+                                text: string;
+                                /** @description When the app isn’t installed, or we can’t tell */
+                                getButton: string;
+                                /** @description When the phone says the app is installed */
+                                openButton: string;
+                                closeButton: string;
+                                /** @description On iPhones, until there is an App Store link */
+                                comingSoon: {
+                                    on: boolean;
+                                    title: string;
+                                    text: string;
+                                };
+                                colors: {
+                                    background: string;
+                                    text: string;
+                                    button: string;
+                                    buttonText: string;
+                                };
+                                pages: ("home" | "menu" | "items" | "deals" | "other" | "checkout")[];
+                                delaySeconds: number;
+                                /** @description After closing it, stay away this many days; 0 for once per visit */
+                                everyDays: number;
+                                active: boolean;
+                                /** Format: date-time */
+                                startsAt: string | null;
+                                /** Format: date-time */
+                                endsAt: string | null;
+                            };
+                            defaults: {
+                                /**
+                                 * @description Bottom sheet, centre card, or a small bar at the top
+                                 * @enum {string}
+                                 */
+                                layout: "sheet" | "card" | "bar";
+                                title: string;
+                                text: string;
+                                /** @description When the app isn’t installed, or we can’t tell */
+                                getButton: string;
+                                /** @description When the phone says the app is installed */
+                                openButton: string;
+                                closeButton: string;
+                                /** @description On iPhones, until there is an App Store link */
+                                comingSoon: {
+                                    on: boolean;
+                                    title: string;
+                                    text: string;
+                                };
+                                colors: {
+                                    background: string;
+                                    text: string;
+                                    button: string;
+                                    buttonText: string;
+                                };
+                                pages: ("home" | "menu" | "items" | "deals" | "other" | "checkout")[];
+                                delaySeconds: number;
+                                /** @description After closing it, stay away this many days; 0 for once per visit */
+                                everyDays: number;
+                                active: boolean;
+                                /** Format: date-time */
+                                startsAt: string | null;
+                                /** Format: date-time */
+                                endsAt: string | null;
+                            };
+                            imageUrl: string | null;
+                            links: {
+                                /** Format: uri */
+                                googlePlay: string;
+                                /** Format: uri */
+                                appStore: string | null;
+                                androidFingerprints: string[];
+                                appleTeamId: string | null;
+                            };
+                            last30: {
+                                android: {
+                                    view: number;
+                                    open: number;
+                                    store: number;
+                                    close: number;
+                                };
+                                ios: {
+                                    view: number;
+                                    open: number;
+                                    store: number;
+                                    close: number;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        /**
+         * Change the pop-up
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /**
+                         * @description Bottom sheet, centre card, or a small bar at the top
+                         * @enum {string}
+                         */
+                        layout: "sheet" | "card" | "bar";
+                        title: string;
+                        text: string;
+                        /** @description When the app isn’t installed, or we can’t tell */
+                        getButton: string;
+                        /** @description When the phone says the app is installed */
+                        openButton: string;
+                        closeButton: string;
+                        /** @description On iPhones, until there is an App Store link */
+                        comingSoon: {
+                            on: boolean;
+                            title: string;
+                            text: string;
+                        };
+                        colors: {
+                            background: string;
+                            text: string;
+                            button: string;
+                            buttonText: string;
+                        };
+                        pages: ("home" | "menu" | "items" | "deals" | "other" | "checkout")[];
+                        delaySeconds: number;
+                        /** @description After closing it, stay away this many days; 0 for once per visit */
+                        everyDays: number;
+                        active: boolean;
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /**
+                             * @description Bottom sheet, centre card, or a small bar at the top
+                             * @enum {string}
+                             */
+                            layout: "sheet" | "card" | "bar";
+                            title: string;
+                            text: string;
+                            /** @description When the app isn’t installed, or we can’t tell */
+                            getButton: string;
+                            /** @description When the phone says the app is installed */
+                            openButton: string;
+                            closeButton: string;
+                            /** @description On iPhones, until there is an App Store link */
+                            comingSoon: {
+                                on: boolean;
+                                title: string;
+                                text: string;
+                            };
+                            colors: {
+                                background: string;
+                                text: string;
+                                button: string;
+                                buttonText: string;
+                            };
+                            pages: ("home" | "menu" | "items" | "deals" | "other" | "checkout")[];
+                            delaySeconds: number;
+                            /** @description After closing it, stay away this many days; 0 for once per visit */
+                            everyDays: number;
+                            active: boolean;
+                            /** Format: date-time */
+                            startsAt: string | null;
+                            /** Format: date-time */
+                            endsAt: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/app-popup/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pop-up picture (JPEG, PNG or WebP; re-encoded on the server)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description At most 5 MB. */
+            requestBody: {
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            imageUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove the picture
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            imageUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/app-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Store links and the app’s signing details
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: pagebuilder.manage. Needs an authenticator code from the last 5 minutes.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uri */
+                        googlePlay: string;
+                        /** Format: uri */
+                        appStore: string | null;
+                        androidFingerprints: string[];
+                        appleTeamId: string | null;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** Format: uri */
+                            googlePlay: string;
+                            /** Format: uri */
+                            appStore: string | null;
+                            androidFingerprints: string[];
+                            appleTeamId: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/branches/{id}/floor": {
         parameters: {
             query?: never;

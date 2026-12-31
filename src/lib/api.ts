@@ -74,6 +74,7 @@ export type Voucher = RewardsConfig['shop'][number]['voucher'];
 export type Emails = Ok<'/admin/emails', 'get'>;
 export type Notifications = Ok<'/admin/notifications', 'get'>;
 export type PopupItem = Ok<'/admin/popups', 'get'>[number];
+export type AppPopup = Ok<'/admin/app-popup', 'get'>;
 export type EmailItem = Emails['templates'][number];
 export type Coupon = Marketing['coupons'][number];
 export type Campaign = Marketing['campaigns'][number];
@@ -135,6 +136,9 @@ export const uploadCategoryImage = async (id: string, file: File) =>
 export const uploadPopupImage = async (id: string, file: File) =>
   ok(await api.PUT('/admin/popups/{id}/image', { params: { path: { id } }, body: file as unknown as string, bodySerializer: (b: unknown) => b as BodyInit, headers: { 'Content-Type': file.type } }));
 export const removePopupImage = async (id: string) => ok(await api.DELETE('/admin/popups/{id}/image', { params: { path: { id } } }));
+export const uploadAppPopupImage = async (file: File) =>
+  ok(await api.PUT('/admin/app-popup/image', { body: file as unknown as string, bodySerializer: (b: unknown) => b as BodyInit, headers: { 'Content-Type': file.type } }));
+export const removeAppPopupImage = async () => ok(await api.DELETE('/admin/app-popup/image'));
 export const removeCategoryImage = async (id: string) => ok(await api.DELETE('/admin/categories/{id}/image', { params: { path: { id } } }));
 export const uploadCounterImage = async (file: File) =>
   ok(await api.PUT('/admin/settings/counter-image', { body: file as unknown as string, bodySerializer: (b: unknown) => b as BodyInit, headers: { 'Content-Type': file.type } }));
