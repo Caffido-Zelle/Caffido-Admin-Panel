@@ -1,0 +1,36 @@
+name: Deploy React app
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+
+env:
+  TARGET: /home/caffidouser/domains/app.caffido.pk/public_html
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: npm ci
+      - run: npm run build
+      - name: Upload build files
+        env:
+          SSH_KEY: ${{ secrets.SSH_KEY }}
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+        run: |
+          test -f dist/index.html
+          printf '%s\n' "$SSH_KEY" | tr -d '\r' > "$RUNNER_TEMP/key"
+          chmod 600 "$RUNNER_TEMP/key"
+          rsync -rlzv --exclude='.htaccess' -e "ssh -i $RUNNER_TEMP/key -p $SSH_PORT -o StrictHostKeyChecking=accept-new" dist/ "$SSH_USER@$SSH_HOST:$TARGET/"
