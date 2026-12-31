@@ -1,9 +1,12 @@
 import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
 import { Armchair, Banknote, Check, CreditCard, Minus, PauseCircle, Percent, Plus, Printer, Search, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { CustomerBox, findCustomers, type Tagged } from '@/components/pos/CustomerBox';
+import { Scanner } from '@/components/pos/Scanner';
 import { ProductThumb } from '@/components/ProductThumb';
 import { Button, ErrorNote, Field, Modal } from '@/components/ui';
 import { api, API_URL, ApiFailure, idem, ok, type PosOrder, type PublicMenu } from '@/lib/api';
+import { usePhoneScans } from '@/lib/live';
 import { photoFor } from '@/lib/images';
 import { rs, toPaisa, when } from '@/lib/format';
 import { useSession } from '@/lib/session';
@@ -16,16 +19,18 @@ type Line =
   | { key: string; kind: 'deal'; dealId: string; picks: string[]; large?: boolean[]; quantity: number; name: string; detail: string };
 
 type NewLine = Line extends infer L ? (L extends Line ? Omit<L, 'key' | 'quantity'> : never) : never;
-type Placed = PosOrder;
+/** The order just placed, who it's for, and the Beans it earns. */
+type Placed = { order: PosOrder; name: string | null; beans: number };
 type Method = 'pickup' | 'dinein';
 
 /** What was typed in the code box: a coupon, or the code on a customer's reward in the app. */
 type Code = { code: string; reward: boolean };
+const isCard = (code: string) => /^1\d{9}$/.test(code);
 const codeBody = (c: Code | null) => (!c ? {} : c.reward ? { rewardCode: c.code } : { couponCode: c.code });
 const codeError = (e: ApiFailure) => /^(coupon|voucher)_/.test(e.code);
 
 /** Orders put on hold at this counter (this device only), e.g. a table still deciding. */
-type Held = { id: string; at: string; label: string; lines: Line[]; method: Method; phone: string };
+type Held = { id: string; at: string; label: string; lines: Line[]; method: Method; phone?: string; customer?: Tagged | null };
 const heldKey = (branchId: string) => `caffido-pos-held:${branchId}`;
 const readHeld = (branchId: string): Held[] => {
   try {
@@ -69,7 +74,8 @@ export function PosPage() {
   const [lines, setLines] = useState<Line[]>([]);
   const [method, setMethod] = useState<Method>('dinein');
   const [payment, setPayment] = useState<'cash' | 'card_counter'>('cash');
-  const [phone, setPhone] = useState('');
+  const [customer, setCustomer] = useState<Tagged | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [couponInput, setCouponInput] = useState('');
   const [coupon, setCoupon] = useState<Code | null>(null);
   const [couponError, setCouponError] = useState<string | null>(null);
@@ -124,10 +130,35 @@ export function PosPage() {
     onSuccess: (code) => { setCouponError(null); setCoupon(code); },
     onError: (e) => setCouponError(e.message),
   });
+  const [addingLater, setAddingLater] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  // The customer opened their app only after paying: the order just placed gets them, and their Beans.
+  const tagLater = useMutation({
+    mutationFn: async (id: string) => ok(await api.POST('/pos/orders/{id}/customer', { params: { path: { id: receipt!.order.id } }, body: { customerId: id } })),
+    onSuccess: (r) => { setAddingLater(false); setReceipt((cur) => cur && { ...cur, name: r.name }); },
+  });
+  const choose = (t: Tagged | null) => {
+    setScanError(null);
+    if (t?.id && addingLater) tagLater.mutate(t.id);
+    else setCustomer(t);
+  };
+  /** Any code, scanned here, scanned with the phone or typed: a customer's card, a reward or a coupon. */
+  const onCode = (code: string) => {
+    setScanError(null);
+    setCouponInput('');
+    if (isCard(code)) {
+      findCustomers(branchId, code).then(([c]) => (c?.id ? choose({ id: c.id, c }) : setScanError('We don’t know this card. Ask them to open it again in the app.')), (e: unknown) => setScanError(e instanceof ApiFailure ? e.message : 'Couldn’t look up the card. Try again.'));
+    } else if (lines.length) applyCoupon.mutate(code);
+    else setCoupon({ code, reward: true });
+  };
+  usePhoneScans(branchId, onCode);
+  const reward = quote.data?.reward;
+  const mismatch = reward && customer?.id && customer.id !== reward.customerId ? `This reward belongs to ${reward.customerName}. Remove the reward or change the customer.` : null;
+  const owner = (customer?.id ? customer.c.name : reward?.customerName)?.split(' ')[0] ?? null;
   const couponProblem = coupon && quote.error instanceof ApiFailure && codeError(quote.error) ? quote.error.message : null;
   useEffect(() => {
     key.current = idem();
-  }, [apiLines, method, payment, phone, coupon]);
+  }, [apiLines, method, payment, customer, coupon]);
   // "/" jumps to search, as on many tills.
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
@@ -141,37 +172,37 @@ export function PosPage() {
 
   const add = (l: NewLine) => {
     const k = l.kind === 'product' ? `p:${l.productId}:${[...l.optionIds].sort()}` : `d:${l.dealId}:${l.picks}:${l.large ?? ''}`;
-    if (!lines.length) setReceipt(null);
+    if (!lines.length) { setReceipt(null); setAddingLater(false); }
     setLines((cur) => (cur.some((x) => x.key === k) ? cur.map((x) => (x.key === k ? { ...x, quantity: Math.min(50, x.quantity + 1) } : x)) : [...cur, { ...l, key: k, quantity: 1 } as Line]));
   };
   const setQty = (k: string, n: number) => setLines((cur) => (n <= 0 ? cur.filter((x) => x.key !== k) : cur.map((x) => (x.key === k ? { ...x, quantity: Math.min(50, n) } : x))));
-  const clear = () => { setLines([]); setPhone(''); setCoupon(null); setCouponInput(''); setCouponError(null); };
+  const clear = () => { setLines([]); setCustomer(null); setCoupon(null); setCouponInput(''); setCouponError(null); };
 
   const place = useMutation({
     mutationFn: async () =>
       ok(
         await api.POST('/pos/orders', {
           params: { header: { 'Idempotency-Key': key.current } },
-          body: { branchId, method, payment, lines: apiLines, ...(phone.trim() && { customerPhone: phone.trim() }), ...codeBody(coupon) },
+          body: { branchId, method, payment, lines: apiLines, ...(!customer ? {} : customer.id === null ? { customerPhone: customer.phone } : { customerId: customer.id }), ...codeBody(coupon) },
         }),
       ),
-    onSuccess: (o) => { setReceipt(o); setAsking(null); clear(); key.current = idem(); },
+    onSuccess: (order) => { setReceipt({ order, name: customer?.id ? customer.c.name : (quote.data?.reward?.customerName ?? null), beans: quote.data?.beansToEarn ?? 0 }); setAsking(null); clear(); key.current = idem(); },
   });
   const charge = () => (payment === 'cash' && (quote.data?.total ?? 0) > 0 ? setAsking('cash') : place.mutate());
 
   const saveHeld = (list: Held[]) => { setHeld(list); writeHeld(branchId, list); };
   const hold = (label: string) => {
-    saveHeld([{ id: crypto.randomUUID(), at: new Date().toISOString(), label: label.trim() || `Order ${held.length + 1}`, lines, method, phone }, ...held]);
+    saveHeld([{ id: crypto.randomUUID(), at: new Date().toISOString(), label: label.trim() || `Order ${held.length + 1}`, lines, method, customer }, ...held]);
     clear();
     setAsking(null);
   };
   const resume = (h: Held) => {
     // The order on screen is not lost: it takes the held one's place.
     const rest = held.filter((x) => x.id !== h.id);
-    saveHeld(lines.length ? [{ id: crypto.randomUUID(), at: new Date().toISOString(), label: `Order ${rest.length + 1}`, lines, method, phone }, ...rest] : rest);
+    saveHeld(lines.length ? [{ id: crypto.randomUUID(), at: new Date().toISOString(), label: `Order ${rest.length + 1}`, lines, method, customer }, ...rest] : rest);
     setLines(h.lines);
     setMethod(h.method);
-    setPhone(h.phone);
+    setCustomer(h.customer ?? (h.phone ? { id: null, phone: h.phone, c: null } : null));
     setCoupon(null);
     setAsking(null);
   };
@@ -199,6 +230,12 @@ export function PosPage() {
             <button key={k} type="button" role="radio" aria-checked={method === k} onClick={() => setMethod(k)} className={`flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition ${method === k ? 'bg-[#fbf3e6] text-[#3b2115] shadow' : 'text-white/75 hover:text-white'}`}><Icon size={17} /> {l}</button>
           ))}
         </div>
+        <div className="mt-3">
+          {addingLater && receipt && <p className="mb-2 text-xs font-semibold">Customer for {receipt.order.number}</p>}
+          <CustomerBox dark branchId={branchId} value={customer} onChange={choose} onScan={() => setScanning(true)} onCode={onCode} />
+          {coupon && !lines.length && <p className="mt-2 flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold"><Tag size={14} /><span className="flex-1">Reward {coupon.code} is ready. Add the items.</span><button type="button" aria-label="Remove the reward" onClick={() => setCoupon(null)}><X size={14} /></button></p>}
+          {scanError && <p role="alert" className="mt-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold">{scanError}</p>}
+        </div>
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4">
@@ -207,9 +244,14 @@ export function PosPage() {
             <div role="status" className="grid h-full min-h-60 place-items-center py-8 text-center">
               <div>
                 <span className="pos-pop mx-auto grid size-16 place-items-center rounded-full bg-ok text-white"><Check size={32} strokeWidth={3} /></span>
-                <p className="serif mt-4 text-2xl">{receipt.number}</p>
-                <p className="mt-1 text-sm text-mute">Sent to the kitchen · {rs(receipt.total)}</p>
-                <Button tone="ghost" className="mt-5" onClick={() => setShowReceipt(true)}><Printer size={16} /> Print receipt</Button>
+                <p className="serif mt-4 text-2xl">{receipt.order.number}</p>
+                <p className="mt-1 text-sm text-mute">Sent to the kitchen · {rs(receipt.order.total)}</p>
+                {receipt.beans > 0 && <p className="mx-auto mt-3 max-w-64 text-sm font-semibold text-caramel">{receipt.name ? `${receipt.name} gets ${receipt.beans} Beans when the order is finished.` : addingLater ? `Find or scan the customer above to give them ${receipt.beans} Beans.` : `No customer on this order, so no Beans were given.`}</p>}
+                <div className="mt-5 flex flex-wrap justify-center gap-2">
+                {receipt.beans > 0 && !receipt.name && <Button tone={addingLater ? 'ghost' : 'primary'} onClick={() => { setCustomer(null); setAddingLater(!addingLater); }}>{addingLater ? 'Not now' : 'Add the customer'}</Button>}
+                <ErrorNote error={tagLater.error} />
+                <Button tone="ghost" onClick={() => setShowReceipt(true)}><Printer size={16} /> Print receipt</Button>
+                </div>
               </div>
             </div>
           ) : (
@@ -244,24 +286,24 @@ export function PosPage() {
 
       {lines.length > 0 && (
         <div className="border-t border-line bg-panel p-4">
-          <div className="grid grid-cols-2 gap-2">
-            <input className="input" placeholder="Customer mobile" inputMode="tel" maxLength={16} value={phone} onChange={(e) => setPhone(e.target.value)} aria-label="Customer mobile (optional)" />
+          <div className="grid gap-2">
             {coupon ? (
               <button type="button" onClick={() => { setCoupon(null); setCouponInput(''); }} className="flex h-10 items-center gap-2 rounded-xl bg-ok/15 px-3 text-sm font-semibold text-ok"><Tag size={15} /><span className="flex-1 truncate text-left font-mono">{coupon.code}</span><X size={15} aria-label="Remove code" /></button>
             ) : (
-              <form className="relative" onSubmit={(e) => { e.preventDefault(); const c = couponInput.replace(/\s+/g, '').toUpperCase(); if (c) applyCoupon.mutate(c); }}>
-                <input className="input !pr-11 font-mono uppercase placeholder:font-sans placeholder:normal-case" placeholder="Coupon or reward" maxLength={24} value={couponInput} onChange={(e) => { setCouponInput(e.target.value); setCouponError(null); }} aria-label="Coupon or reward code" />
+              <form className="relative" onSubmit={(e) => { e.preventDefault(); const c = couponInput.replace(/\s+/g, '').toUpperCase(); if (c) onCode(c); }}>
+                <input className="input !pr-11 font-mono uppercase placeholder:font-sans placeholder:normal-case" placeholder="Coupon or reward code" maxLength={24} value={couponInput} onChange={(e) => { setCouponInput(e.target.value); setCouponError(null); }} aria-label="Coupon or reward code" />
                 <button type="submit" disabled={!couponInput.trim() || applyCoupon.isPending} aria-label="Use code" className="absolute right-1 top-1 grid size-8 place-items-center rounded-lg bg-acc text-onacc disabled:bg-sunk disabled:text-mute"><Percent size={15} /></button>
               </form>
             )}
           </div>
-          {(couponProblem ?? couponError) && <p role="alert" className="mt-2 text-xs text-bad">{couponProblem ?? couponError}</p>}
+          {(mismatch ?? couponProblem ?? couponError) && <p role="alert" className="mt-2 text-xs text-bad">{mismatch ?? couponProblem ?? couponError}</p>}
           <div className="mt-2"><ErrorNote error={quote.error instanceof ApiFailure && codeError(quote.error) ? null : (quote.error ?? place.error)} /></div>
           {quote.data && (
             <dl className={`mt-3 space-y-1 text-sm tabular-nums transition-opacity ${priced ? '' : 'opacity-50'}`}>
               <div className="flex justify-between"><dt className="text-mute">Subtotal</dt><dd>{rs(quote.data.subtotal)}</dd></div>
               {quote.data.discount > 0 && <div className="flex justify-between font-semibold text-ok"><dt className="truncate pr-3">{quote.data.reward?.title ?? quote.data.coupon?.code ?? 'Discount'}</dt><dd>−{rs(quote.data.discount)}</dd></div>}
               <div className="flex justify-between"><dt className="text-mute">Sales tax</dt><dd>{rs(quote.data.tax)}</dd></div>
+              {quote.data.beansToEarn > 0 && <div className={`flex justify-between ${owner ? 'font-semibold text-caramel' : 'text-mute'}`}><dt className="truncate pr-3">{owner ? `Beans for ${owner}` : 'Add the customer to give Beans'}</dt><dd>+{quote.data.beansToEarn}</dd></div>}
               <div className="flex items-baseline justify-between pt-1"><dt className="font-semibold">Total</dt><dd className="serif text-[28px] leading-none">{rs(quote.data.total)}</dd></div>
             </dl>
           )}
@@ -270,7 +312,7 @@ export function PosPage() {
               <button key={k} type="button" role="radio" aria-checked={payment === k} onClick={() => setPayment(k)} className={`flex h-12 items-center justify-center gap-2 rounded-2xl border-2 text-sm font-semibold transition ${payment === k ? 'border-acc bg-acc/10 text-acc' : 'border-line text-mute hover:text-ink'}`}><Icon size={18} /> {l}</button>
             ))}
           </div>
-          <button type="button" disabled={!priced || place.isPending} onClick={charge} className="pos-charge mt-3 flex h-15 w-full items-center justify-between rounded-2xl px-6 text-lg font-bold transition disabled:opacity-60">
+          <button type="button" disabled={!priced || !!mismatch || place.isPending} onClick={charge} className="pos-charge mt-3 flex h-15 w-full items-center justify-between rounded-2xl px-6 text-lg font-bold transition disabled:opacity-60">
             <span>{place.isPending ? 'Placing…' : 'Charge'}</span><span className="tabular-nums">{quote.data ? rs(quote.data.total) : ''}</span>
           </button>
         </div>
@@ -315,7 +357,7 @@ export function PosPage() {
 
       <aside className="sticky top-0 hidden h-[calc(100dvh-4rem)] flex-col overflow-hidden rounded-[28px] border border-line bg-panel shadow-soft lg:flex">{cart}</aside>
       {/* On small screens the order opens from a bar at the bottom. */}
-      <button type="button" onClick={() => setAsking('cart')} className="pos-charge fixed inset-x-4 bottom-4 z-20 flex h-15 items-center justify-between rounded-2xl px-6 font-bold shadow-xl lg:hidden"><span>{count ? `${count} item${count === 1 ? '' : 's'}` : receipt ? `${receipt.number} sent` : 'New order'}</span><span>{count && quote.data ? rs(quote.data.total) : 'View order'}</span></button>
+      <button type="button" onClick={() => setAsking('cart')} className="pos-charge fixed inset-x-4 bottom-4 z-20 flex h-15 items-center justify-between rounded-2xl px-6 font-bold shadow-xl lg:hidden"><span>{count ? `${count} item${count === 1 ? '' : 's'}` : receipt ? `${receipt.order.number} sent` : 'New order'}</span><span>{count && quote.data ? rs(quote.data.total) : 'View order'}</span></button>
       {asking === 'cart' && <Modal open onClose={() => setAsking(null)} title="Order" width="max-w-md"><div className="-mx-2 flex h-[70dvh] flex-col overflow-hidden rounded-[22px] border border-line">{cart}</div></Modal>}
 
       {asking === 'hold' && <HoldDialog onClose={() => setAsking(null)} onHold={hold} />}
@@ -335,7 +377,8 @@ export function PosPage() {
         </Modal>
       )}
       {asking === 'cash' && quote.data && <CashDialog total={quote.data.total} busy={place.isPending} error={place.error} onClose={() => setAsking(null)} onDone={() => place.mutate()} />}
-      {showReceipt && receipt && <Receipt order={receipt} onClose={() => setShowReceipt(false)} />}
+      {scanning && <Scanner onClose={() => setScanning(false)} onCode={(c) => { setScanning(false); onCode(c); }} />}
+      {showReceipt && receipt && <Receipt order={receipt.order} onClose={() => setShowReceipt(false)} />}
       {picking && <OptionPicker product={picking} category={byId.get(picking.id)?.c.key ?? ''} method={method} onClose={() => setPicking(null)} onAdd={(optionIds, detail) => { add({ kind: 'product', productId: picking.id, optionIds, name: picking.name, detail }); setPicking(null); }} />}
       {dealPick && <DealPicker deal={dealPick} byId={byId} onClose={() => setDealPick(null)} onAdd={(picks, large, detail) => { add({ kind: 'deal', dealId: dealPick.id, picks, large, name: dealPick.name, detail }); setDealPick(null); }} />}
     </div>
@@ -509,7 +552,7 @@ function DealPicker({ deal, byId, onClose, onAdd }: { deal: Deal; byId: Index; o
 }
 
 /** A printable receipt (80 mm roll). The browser's print dialog sends it to the counter printer. */
-function Receipt({ order, onClose }: { order: Placed; onClose: () => void }) {
+function Receipt({ order, onClose }: { order: PosOrder; onClose: () => void }) {
   const { branchId } = useSession();
   const info = useQuery({ queryKey: ['receipt-info', branchId], queryFn: async () => ok(await api.GET('/branches/{id}/receipt-info', { params: { path: { id: branchId } } })) });
   const i = info.data;

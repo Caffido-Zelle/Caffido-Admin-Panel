@@ -1,5 +1,5 @@
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { API_URL } from './api';
 
 /**
@@ -35,4 +35,25 @@ export function useLiveOrders(branchId: string) {
     };
   }, [branchId, qc]);
   return connected;
+}
+
+/** Codes scanned with this person's phone (Caffido app, same account) while Point of sale is open here. */
+export function usePhoneScans(branchId: string, onCode: (code: string) => void) {
+  const latest = useRef(onCode);
+  useEffect(() => {
+    latest.current = onCode;
+  });
+  useEffect(() => {
+    if (!branchId || typeof EventSource === 'undefined') return;
+    const es = new EventSource(`${API_URL}/v1/pos/scans/stream?branchId=${branchId}`, { withCredentials: true });
+    es.addEventListener('scan', (e: MessageEvent<string>) => {
+      try {
+        const { code } = JSON.parse(e.data) as { code?: unknown };
+        if (typeof code === 'string') latest.current(code);
+      } catch {
+        /* not a scan */
+      }
+    });
+    return () => es.close();
+  }, [branchId]);
 }

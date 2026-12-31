@@ -51,6 +51,7 @@ export type Today = Ok<'/admin/branches/{branchId}/today', 'get'>;
 export type Integrations = Ok<'/integrations', 'get'>;
 export type PublicMenu = Ok<'/menu', 'get'>;
 export type PosOrder = Ok<'/pos/orders', 'post'>;
+export type PosCustomer = Ok<'/pos/customers/search', 'post'>[number];
 export type Floor = Ok<'/branches/{id}/floor', 'get'>;
 export type FloorTable = Floor['tables'][number];
 export type Booking = Floor['reservations'][number];

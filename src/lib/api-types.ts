@@ -2183,6 +2183,8 @@ export interface paths {
                             canSeeRoutes: boolean;
                             canSupport: boolean;
                             canSeeOrders: boolean;
+                            /** @description Point of sale in the app is on for this person */
+                            canSell: boolean;
                             shifts: {
                                 date: string;
                                 start: string;
@@ -2360,6 +2362,8 @@ export interface paths {
                             canSeeRoutes: boolean;
                             canSupport: boolean;
                             canSeeOrders: boolean;
+                            /** @description Point of sale in the app is on for this person */
+                            canSell: boolean;
                             shifts: {
                                 date: string;
                                 start: string;
@@ -7905,7 +7909,11 @@ export interface paths {
                             reward: {
                                 title: string;
                                 discount: number;
+                                customerId: string;
+                                customerName: string;
                             } | null;
+                            /** @description Beans this order earns when it has a customer */
+                            beansToEarn: number;
                         };
                     };
                 };
@@ -7982,6 +7990,8 @@ export interface paths {
                         note?: string;
                         couponCode?: string;
                         rewardCode?: string;
+                        /** @description The customer this order belongs to; they earn its Beans */
+                        customerId?: string;
                     };
                 };
             };
@@ -10506,6 +10516,8 @@ export interface paths {
                             lockedUntil: string | null;
                             branchIds: string[];
                             pinSet: boolean;
+                            /** @description May use Point of sale in the mobile app */
+                            appPos: boolean;
                             createdAt: string;
                         }[];
                     };
@@ -10642,6 +10654,8 @@ export interface paths {
                         /** @enum {string} */
                         role?: "branch_manager" | "cashier" | "kitchen" | "rider" | "support" | "viewer";
                         branchIds?: (string)[];
+                        /** @description Point of sale and the scanner in the mobile app */
+                        appPos?: boolean;
                     };
                 };
             };
@@ -15809,6 +15823,354 @@ export interface paths {
                 };
             };
         };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/card": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My card: the number (and QR) the counter scans
+         * @description Needs a customer signed in to the app (Bearer).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            name: string;
+                            code: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/customers/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Find a customer by card, mobile, email or name (contact details partly hidden)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.create.pos. Rate limit group: quote.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        branchId: string;
+                        /** @description Name, email, mobile number, or the ten digits on their card */
+                        q: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Null for a number we know from past orders but without an app account */
+                            id: string | null;
+                            name: string | null;
+                            /** @description Partly hidden */
+                            email: string | null;
+                            /** @description Partly hidden */
+                            phone: string | null;
+                            beans: number;
+                            tier: string | null;
+                            orders: number;
+                            lastOrderAt: string | null;
+                            /** @description What they order most */
+                            usual: string | null;
+                        }[];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * A code scanned with a phone; also sent to the same person’s open Point of sale
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.create.pos. Rate limit group: quote.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        branchId: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            kind: "customer" | "reward";
+                            title: string;
+                            /** @description Why a reward can’t be used */
+                            problem: string | null;
+                            /** @description A Point of sale is open on a computer with the same account and got the code */
+                            delivered: boolean;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/scans/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Codes scanned with my phone (server-sent events)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.create.pos.
+         */
+        get: {
+            parameters: {
+                query: {
+                    branchId: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Server-sent events: `event: order` with JSON { orderId, status }; a comment line every 25 seconds keeps it open. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pos/orders/{id}/customer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add the customer to a counter order placed without one
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.create.pos.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        customerId: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            name: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;

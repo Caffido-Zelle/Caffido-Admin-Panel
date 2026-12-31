@@ -66,7 +66,7 @@ function Employees() {
   });
   const manage = can('staff.manage');
   const patch = useMutation({
-    mutationFn: ({ id, body }: { id: string; body: { active?: boolean; role?: Role } }) =>
+    mutationFn: ({ id, body }: { id: string; body: { active?: boolean; role?: Role; appPos?: boolean } }) =>
       withReauth(async () => ok(await api.PATCH('/admin/staff/{id}', { params: { path: { id } }, body }))),
     onSuccess: () => { setErr(null); void qc.invalidateQueries({ queryKey: ['staff'] }); },
     onError: setErr,
@@ -77,8 +77,8 @@ function Employees() {
       <p className="mb-3 text-sm text-mute">{q.data?.filter((s) => s.active).length ?? 0} active of 50 allowed. Everyone signs in with a password and then an authenticator app, or a personal code if you skip the app for them; a PIN is for quick sign-in on shared devices (Team app, kitchen screen).</p>
       <ErrorNote error={q.error ?? err} />
       <div className="card overflow-x-auto">
-        <table className="w-full min-w-[760px] text-sm">
-          <thead className="text-left text-xs uppercase tracking-wider text-mute"><tr><th className="p-4">Person</th><th className="p-4">Role</th><th className="p-4">Branches</th><th className="p-4">Security</th><th className="p-4">PIN</th><th className="p-4">Active</th></tr></thead>
+        <table className="w-full min-w-[880px] text-sm">
+          <thead className="text-left text-xs uppercase tracking-wider text-mute"><tr><th className="p-4">Person</th><th className="p-4">Role</th><th className="p-4">Branches</th><th className="p-4">Security</th><th className="p-4">PIN</th><th className="p-4">Sell in the app</th><th className="p-4">Active</th></tr></thead>
           <tbody>
             {(q.data ?? []).map((s: Staff) => {
               const editable = manage && s.id !== me.id && s.role !== 'super_admin';
@@ -107,6 +107,7 @@ function Employees() {
                       {manage && s.pinSet && <button type="button" className="text-mute hover:underline" onClick={() => confirm(`Remove ${s.name}’s PIN?`) && pin.mutate({ s, clear: true })}>Remove</button>}
                     </span>
                   </td>
+                  <td className="p-4">{s.role === 'rider' ? <span className="text-xs text-mute">Not for riders</span> : <Toggle label={`Point of sale in the app for ${s.name}`} checked={s.appPos} disabled={!editable || !s.active} onChange={(v) => patch.mutate({ id: s.id, body: { appPos: v } })} />}</td>
                   <td className="p-4"><Toggle label={`${s.name} active`} checked={s.active} disabled={!editable} onChange={(v) => patch.mutate({ id: s.id, body: { active: v } })} /></td>
                 </tr>
               );
@@ -114,7 +115,7 @@ function Employees() {
           </tbody>
         </table>
       </div>
-      <p className="mt-3 text-xs text-mute">Turning someone off or changing their role signs them out everywhere at once.</p>
+      <p className="mt-3 text-xs text-mute">Turning someone off or changing their role signs them out everywhere at once. <b>Sell in the app</b> gives a person Point of sale and the scanner in the Caffido app, whatever their role; it changes within seconds and doesn’t sign them out.</p>
       {stepFor && <ChangeSecondStep s={stepFor} onClose={() => setStepFor(null)} />}
       {pinShown && (
         <Modal open onClose={() => setPinShown(null)} title={`PIN for ${pinShown.name}`} width="max-w-sm">
