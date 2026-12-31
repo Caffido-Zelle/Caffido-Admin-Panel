@@ -61,7 +61,7 @@ export function PosPage() {
     queryKey: ['public-menu', branchId],
     enabled: !!branchId,
     refetchInterval: 5 * 60_000,
-    queryFn: async () => ok(await api.GET('/menu', { params: { query: { branchId } } })),
+    queryFn: async () => ok(await api.GET('/menu', { params: { query: { branchId, channel: 'counter' } } })),
   });
   const counter = useQuery({ queryKey: ['receipt-info', branchId], enabled: !!branchId, queryFn: async () => ok(await api.GET('/branches/{id}/receipt-info', { params: { path: { id: branchId } } })) });
   const [cat, setCat] = useState<string | null>(null);

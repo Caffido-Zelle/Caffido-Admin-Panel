@@ -6,6 +6,7 @@ import { ProductThumb } from '@/components/ProductThumb';
 import { Badge, Button, ErrorNote, Field, Toggle } from '@/components/ui';
 import { type AdminMenu, api, API_URL, ok, removeDealImage, uploadDealImage } from '@/lib/api';
 import { rs, toPaisa, toRupeeText } from '@/lib/format';
+import { type ChannelDraft, channelProblem, ChannelPrices, fromChannelDraft, toChannelDraft } from '@/components/ChannelPrices';
 import { PhotoField } from '@/components/PhotoField';
 import { TimeInput } from '@/components/pickers';
 
@@ -28,7 +29,15 @@ interface Draft {
   start: string;
   end: string;
   slots: SlotDraft[];
+  sold: ChannelDraft;
+  /** Rupee text; empty means the app price. */
+  appDineIn: string;
+  methods: Method[];
+  days: number[];
 }
+type Method = 'pickup' | 'delivery' | 'dinein';
+const METHODS: { key: Method; label: string }[] = [{ key: 'pickup', label: 'Pickup' }, { key: 'delivery', label: 'Delivery' }, { key: 'dinein', label: 'Dine-in' }];
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
 const toDraft = (d: Deal): Draft => ({
   id: d.id,
@@ -45,6 +54,10 @@ const toDraft = (d: Deal): Draft => ({
     includedUpTo: s.includedUpTo === null ? '' : toRupeeText(s.includedUpTo),
     allowLarge: s.allowLarge,
   })),
+  sold: toChannelDraft(d),
+  appDineIn: d.priceAppDineIn === null ? '' : toRupeeText(d.priceAppDineIn),
+  methods: d.methods,
+  days: d.days,
 });
 const blank = (): Draft => ({
   id: null,
@@ -56,6 +69,10 @@ const blank = (): Draft => ({
   start: '16:00',
   end: '20:00',
   slots: [{ label: 'Coffee', productIds: [], includedUpTo: '', allowLarge: false }],
+  sold: toChannelDraft(null),
+  appDineIn: '',
+  methods: ['pickup', 'delivery', 'dinein'],
+  days: [],
 });
 
 /** "Large" upgrade price of a product, from its size choices, or null if it has no Large. */
@@ -66,6 +83,15 @@ const largeOf = (menu: AdminMenu, p: Product) => {
   }
   return null;
 };
+
+function Picks({ label, items, disabled }: { label: string; items: { on: boolean; label: string; flip: () => void }[]; disabled: boolean }) {
+  return (
+    <fieldset disabled={disabled}>
+      <legend className="mb-2 text-sm font-medium">{label}</legend>
+      <div className="flex flex-wrap gap-2">{items.map((x) => <button key={x.label} type="button" aria-pressed={x.on} onClick={x.flip} className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition ${x.on ? 'border-acc bg-acc text-onacc' : 'border-line text-mute hover:border-warn hover:text-ink'}`}>{x.label}</button>)}</div>
+    </fieldset>
+  );
+}
 
 /** The deal editor, laid out as in the approved design: deals on the left, the chosen deal's slots on the right. */
 export function MenuDeals({ menu, manage, onChanged }: { menu: AdminMenu; manage: boolean; onChanged: () => void }) {
@@ -98,6 +124,8 @@ export function MenuDeals({ menu, manage, onChanged }: { menu: AdminMenu; manage
     return inc !== null && p.basePrice > inc ? p.basePrice - inc : 0;
   };
   const separately = draft ? draft.slots.reduce((n, s) => n + (s.productIds.length ? Math.min(...s.productIds.map((id) => byId.get(id)?.basePrice ?? 0)) : 0), 0) : 0;
+  // The lowest price anyone pays, on the channels it's sold in.
+  const best = draft && price !== null ? Math.min(...draft.sold.channels.map((c) => (draft.sold[c].trim() ? (toPaisa(draft.sold[c]) ?? price) : price)), ...(draft.sold.channels.length ? [] : [price])) : null;
   const problem = !draft
     ? null
     : !draft.name.trim()
@@ -108,18 +136,19 @@ export function MenuDeals({ menu, manage, onChanged }: { menu: AdminMenu; manage
           ? 'Every slot needs a name and at least one item.'
           : draft.slots.some((s) => s.includedUpTo.trim() && toPaisa(s.includedUpTo) === null)
             ? '"Included up to" must be a rupee amount.'
-            : null;
+            : channelProblem(draft.sold) ?? (draft.appDineIn.trim() && toPaisa(draft.appDineIn) === null ? 'The app dine-in price must be a rupee amount.' : draft.methods.length === 0 ? 'Choose pickup, delivery or dine-in.' : null);
 
   const save = useMutation({
     mutationFn: async (d: Draft) => {
       const slots = d.slots.map((s) => ({ label: s.label.trim(), productIds: s.productIds, includedUpTo: s.includedUpTo.trim() ? toPaisa(s.includedUpTo) : null, allowLarge: s.allowLarge }));
       const window = d.timed ? { start: d.start, end: d.end } : null;
+      const own = { ...fromChannelDraft(d.sold), priceAppDineIn: d.appDineIn.trim() ? toPaisa(d.appDineIn) : null, methods: METHODS.map((m) => m.key).filter((k) => d.methods.includes(k)), days: [...d.days].sort() };
       if (!d.id) {
-        const r = ok(await api.POST('/admin/deals', { body: { name: d.name.trim(), description: d.description.trim(), price: price!, window, slots } }));
+        const r = ok(await api.POST('/admin/deals', { body: { name: d.name.trim(), description: d.description.trim(), price: price!, window, slots, ...own } }));
         if (!d.active) ok(await api.PATCH('/admin/deals/{id}', { params: { path: { id: r.id } }, body: { active: false } }));
         return r.id;
       }
-      ok(await api.PATCH('/admin/deals/{id}', { params: { path: { id: d.id } }, body: { name: d.name.trim(), description: d.description.trim(), price: price!, window, active: d.active } }));
+      ok(await api.PATCH('/admin/deals/{id}', { params: { path: { id: d.id } }, body: { name: d.name.trim(), description: d.description.trim(), price: price!, window, active: d.active, ...own } }));
       ok(await api.PUT('/admin/deals/{id}/slots', { params: { path: { id: d.id } }, body: { slots } }));
       return d.id;
     },
@@ -141,7 +170,7 @@ export function MenuDeals({ menu, manage, onChanged }: { menu: AdminMenu; manage
                 {d.imageUrl ? <img src={`${API_URL}${d.imageUrl}`} alt="" className="size-12 shrink-0 rounded-lg object-cover" /> : first ? <ProductThumb slug={first.slug} imageKey={first.imageKey} imageUrl={first.imageUrl} categoryKey={catKey.get(first.categoryId) ?? ''} name={d.name} className="size-12" /> : <span className="size-12 rounded-lg bg-sunk" />}
                 <span className="min-w-0 flex-1">
                   <b className="block text-sm leading-tight">{d.name}</b>
-                  <span className="text-xs text-mute">{rs(d.price)} · {d.slots.length} slots{d.window ? ` · ${d.window.start}–${d.window.end}` : ''}</span>
+                  <span className="text-xs text-mute">{rs(d.price)}{d.priceApp !== null && d.channels.includes('app') ? ` · app ${rs(d.priceApp)}` : ''}{d.channels.length < 3 ? ` · ${d.channels.map((c) => (c === 'web' ? 'website' : c)).join(', ')} only` : ''}{d.window ? ` · ${d.window.start}–${d.window.end}` : ''}</span>
                 </span>
                 {!d.active && <Badge>Off</Badge>}
               </button>
@@ -157,7 +186,7 @@ export function MenuDeals({ menu, manage, onChanged }: { menu: AdminMenu; manage
           right={
             manage ? (
               <div className="flex items-center gap-3">
-                {saved && <span className="text-xs font-semibold text-ok">Saved · live on the website and counter</span>}
+                {saved && <span className="text-xs font-semibold text-ok">Saved and live</span>}
                 <Button className="h-9" disabled={!!problem} busy={save.isPending} onClick={() => save.mutate(draft)}><Save size={14} /> Save</Button>
               </div>
             ) : undefined
@@ -175,7 +204,7 @@ export function MenuDeals({ menu, manage, onChanged }: { menu: AdminMenu; manage
           )}
           <div className="grid gap-4 sm:grid-cols-[1fr_160px]">
             <Field label="Name"><input className="input" value={draft.name} disabled={!manage} onChange={(e) => set('name', e.target.value)} maxLength={80} /></Field>
-            <Field label="Deal price (Rs.)"><input className="input" inputMode="decimal" value={draft.price} disabled={!manage} onChange={(e) => set('price', e.target.value)} maxLength={9} /></Field>
+            <Field label="Regular price (Rs.)"><input className="input" inputMode="decimal" value={draft.price} disabled={!manage} onChange={(e) => set('price', e.target.value)} maxLength={9} /></Field>
           </div>
           <Field label="Description"><textarea className="input mt-0 min-h-16" value={draft.description} disabled={!manage} onChange={(e) => set('description', e.target.value)} maxLength={300} /></Field>
           <div className="mt-3 flex flex-wrap items-center gap-5 text-sm">
@@ -190,11 +219,24 @@ export function MenuDeals({ menu, manage, onChanged }: { menu: AdminMenu; manage
             )}
           </div>
 
+          <div className="mt-4 grid gap-4 xl:grid-cols-2">
+            <div>
+              <ChannelPrices value={draft.sold} onChange={(v) => set('sold', v)} regular={draft.price} disabled={!manage} />
+              {draft.sold.channels.includes('app') && draft.methods.includes('dinein') && (
+                <label className="mt-3 flex items-center gap-3 text-sm"><span className="flex-1">App price for dine-in <span className="block text-xs text-mute">Empty: the same as pickup and delivery.</span></span><span className="text-xs text-mute">Rs.</span><input className="input h-9 !w-24 text-right" inputMode="decimal" maxLength={9} disabled={!manage} value={draft.appDineIn} onChange={(e) => set('appDineIn', e.target.value)} /></label>
+              )}
+            </div>
+            <div className="space-y-4">
+              <Picks label="Works with" items={METHODS.map((m) => ({ on: draft.methods.includes(m.key), label: m.label, flip: () => set('methods', draft.methods.includes(m.key) ? draft.methods.filter((k) => k !== m.key) : [...draft.methods, m.key]) }))} disabled={!manage} />
+              <Picks label={draft.days.length ? 'Only on these days' : 'Every day. Tap to choose days'} items={DAYS.map((label, i) => ({ on: draft.days.includes(i + 1), label, flip: () => set('days', draft.days.includes(i + 1) ? draft.days.filter((x) => x !== i + 1) : [...draft.days, i + 1]) }))} disabled={!manage} />
+            </div>
+          </div>
+
           <div className="my-5 grid gap-3 text-center sm:grid-cols-3">
             {[
-              ['Deal price', price !== null ? rs(price) : '—'],
+              ['Lowest price', best !== null ? rs(best) : '—'],
               ['Cheapest separately', rs(separately)],
-              ['Customer saves', price !== null ? rs(Math.max(0, separately - price)) : '—'],
+              ['Customer saves', best !== null ? rs(Math.max(0, separately - best)) : '—'],
             ].map(([l, v]) => (
               <div key={l} className="rounded-[14px] border border-line p-3">
                 <div className="text-xs text-mute">{l}</div>

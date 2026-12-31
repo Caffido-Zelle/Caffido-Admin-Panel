@@ -8,6 +8,7 @@ import { type AdminMenu, api, ok, removeProductImage, uploadProductImage } from 
 import { rs, toPaisa, toRupeeText } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { removeCategoryImage, uploadCategoryImage } from '@/lib/api';
+import { channelProblem, ChannelPrices, fromChannelDraft, toChannelDraft } from '@/components/ChannelPrices';
 import { PhotoField } from '@/components/PhotoField';
 import { Select } from '@/components/pickers';
 
@@ -85,6 +86,7 @@ function Items({ menu, manage, canSoldOut, branchId, onChanged, adding, onAdding
   const catKey = useMemo(() => new Map(menu.categories.map((c) => [c.id, c.key])), [menu.categories]);
   return (
     <>
+      {manage && <AppDiscount value={menu.appDiscountPct} onChanged={onChanged} />}
       <section className="card p-5">
         <div className="mb-4 flex flex-wrap items-center gap-2">
           <label className="relative">
@@ -122,7 +124,7 @@ function Items({ menu, manage, canSoldOut, branchId, onChanged, adding, onAdding
                     </div>
                   </td>
                   <td className="border-b border-line/70 px-3 py-3 text-mute">{catName.get(p.categoryId)}</td>
-                  <td className="border-b border-line/70 px-3 py-3 font-semibold">{rs(p.basePrice)}</td>
+                  <td className="border-b border-line/70 px-3 py-3 font-semibold">{rs(p.basePrice)}<ChannelNote p={p} pct={menu.appDiscountPct} /></td>
                   <td className="border-b border-line/70 px-3 py-3">{p.station}</td>
                   <td className="border-b border-line/70 px-3 py-3"><Toggle label={`${p.name} on menu`} checked={p.active} disabled={!manage} onChange={(v) => patch.mutate({ id: p.id, body: { active: v } })} /></td>
                   <td className="border-b border-line/70 px-3 py-3">
@@ -152,6 +154,36 @@ function Items({ menu, manage, canSoldOut, branchId, onChanged, adding, onAdding
   );
 }
 
+/** Percent off regular items in the app. */
+function AppDiscount({ value, onChanged }: { value: number; onChanged: () => void }) {
+  const [text, setText] = useState(String(value));
+  const n = Number(text);
+  const good = text.trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 50;
+  const save = useMutation({ mutationFn: async () => ok(await api.PUT('/admin/menu/app-discount', { body: { percent: n } })), onSuccess: onChanged });
+  return (
+    <section className="card mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 p-5">
+      <div className="min-w-0 flex-1 basis-72"><h2 className="text-sm font-semibold">App discount</h2><p className="text-xs text-mute">Off every regular item in the app, with the regular price crossed out. Deals and items with their own app price keep that price. App versions before 1.3.0 show and charge the regular price.</p></div>
+      <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
+        <input aria-label="App discount in percent" className="input !w-20 text-right" inputMode="numeric" maxLength={2} value={text} onChange={(e) => setText(e.target.value)} /><span className="text-sm">%</span>
+        <Button type="submit" busy={save.isPending} disabled={!good || n === value}>Save</Button>
+      </form>
+      {(!good || save.error) && <p role="alert" className="w-full text-xs text-bad">{save.error ? save.error.message : 'A whole number from 0 to 50.'}</p>}
+    </section>
+  );
+}
+
+/** What differs from the regular price, under it. */
+function ChannelNote({ p, pct }: { p: Product; pct: number }) {
+  const off = (c: 'counter' | 'web' | 'app') => !p.channels.includes(c);
+  const app = p.priceApp ?? (pct ? Math.round((p.basePrice * (100 - pct)) / 10_000) * 100 : null);
+  const bits = [
+    off('counter') ? 'not at counter' : p.priceCounter !== null ? `counter ${rs(p.priceCounter)}` : null,
+    off('web') ? 'not on website' : p.priceWeb !== null ? `web ${rs(p.priceWeb)}` : null,
+    off('app') ? 'not in app' : app !== null ? `app ${rs(app)}` : null,
+  ].filter(Boolean);
+  return bits.length ? <span className="block text-xs font-normal text-mute">{bits.join(' · ')}</span> : null;
+}
+
 function ProductEditor({ menu, product, defaultCategory, onClose, onSaved, onPhotoChanged }: { menu: AdminMenu; product: Product | null; defaultCategory: string; onClose: () => void; onSaved: () => void; onPhotoChanged: () => void }) {
   const [name, setName] = useState(product?.name ?? '');
   const [description, setDescription] = useState(product?.description ?? '');
@@ -160,6 +192,7 @@ function ProductEditor({ menu, product, defaultCategory, onClose, onSaved, onPho
   const [groups, setGroups] = useState<string[]>(product?.optionGroupIds ?? []);
   const [station, setStation] = useState<Station>(product?.station ?? 'Barista');
   const paisa = toPaisa(price);
+  const [sold, setSold] = useState(() => toChannelDraft(product));
   const save = useMutation({
     mutationFn: async () => {
       if (paisa === null) throw new Error('Enter a price in rupees, like 590.');
@@ -170,13 +203,18 @@ function ProductEditor({ menu, product, defaultCategory, onClose, onSaved, onPho
         if (paisa !== product.basePrice) body.basePrice = paisa;
         if (categoryId !== product.categoryId) body.categoryId = categoryId;
         if (station !== product.station) body.station = station;
+        const own = fromChannelDraft(sold);
+        if (JSON.stringify(own) !== JSON.stringify(fromChannelDraft(toChannelDraft(product)))) Object.assign(body, own);
         if (Object.keys(body).length > 0) ok(await api.PATCH('/admin/products/{id}', { params: { path: { id: product.id } }, body }));
         if (groups.join() !== product.optionGroupIds.join()) {
           ok(await api.PUT('/admin/products/{id}/option-groups', { params: { path: { id: product.id } }, body: { groupIds: groups } }));
         }
         return null;
       }
-      return ok(await api.POST('/admin/products', { body: { name: name.trim(), description: description.trim(), basePrice: paisa, categoryId, station, optionGroupIds: groups } }));
+      const made = ok(await api.POST('/admin/products', { body: { name: name.trim(), description: description.trim(), basePrice: paisa, categoryId, station, optionGroupIds: groups } }));
+      const own = fromChannelDraft(sold);
+      if (own.channels.length < 3 || own.priceCounter !== null || own.priceWeb !== null || own.priceApp !== null) ok(await api.PATCH('/admin/products/{id}', { params: { path: { id: made.id } }, body: own }));
+      return made;
     },
     onSuccess: onSaved,
   });
@@ -186,7 +224,7 @@ function ProductEditor({ menu, product, defaultCategory, onClose, onSaved, onPho
         <Field label="Name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required /></Field>
         <Field label="Description" hint="Shown on the website and app. Optional."><textarea className="input min-h-20" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} /></Field>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Base price (Rs.)" hint="For sized drinks this is the Regular price." error={price && paisa === null ? 'Enter rupees, like 590' : null}>
+          <Field label="Regular price (Rs.)" hint="For sized drinks, the Regular size." error={price && paisa === null ? 'Enter rupees, like 590' : null}>
             <input className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} maxLength={10} required />
           </Field>
           <Field label="Category">
@@ -195,6 +233,8 @@ function ProductEditor({ menu, product, defaultCategory, onClose, onSaved, onPho
             </Select>
           </Field>
         </div>
+        <ChannelPrices value={sold} onChange={setSold} regular={price} appHint={menu.appDiscountPct && paisa !== null ? `${menu.appDiscountPct}% off: ${rs(Math.round((paisa * (100 - menu.appDiscountPct)) / 10_000) * 100)}` : undefined} />
+        {channelProblem(sold) && <p role="alert" className="text-xs text-bad">{channelProblem(sold)}</p>}
         {product && <PhotoField key={product.id} url={product.imageUrl} upload={(f) => uploadProductImage(product.id, f)} remove={() => removeProductImage(product.id)} onChanged={onPhotoChanged} fallback={<ProductThumb slug={product.slug} imageKey={product.imageKey?.startsWith('media:') ? null : product.imageKey} imageUrl={null} categoryKey={menu.categories.find((c) => c.id === product.categoryId)?.key ?? ''} name={product.name} className="size-20" />} />}
         {!product && <p className="text-xs text-mute">You can add a photo after saving the new product.</p>}
         <Field label="Made at" hint="Which station prepares it. Used to split orders between the barista, kitchen and dessert bar.">
@@ -204,7 +244,7 @@ function ProductEditor({ menu, product, defaultCategory, onClose, onSaved, onPho
         </Field>
         <GroupPicker menu={menu} value={groups} onChange={setGroups} />
         <ErrorNote error={save.error} />
-        <div className="flex justify-end gap-2"><Button tone="ghost" onClick={onClose}>Cancel</Button><Button type="submit" busy={save.isPending} disabled={!name.trim() || paisa === null}>Save</Button></div>
+        <div className="flex justify-end gap-2"><Button tone="ghost" onClick={onClose}>Cancel</Button><Button type="submit" busy={save.isPending} disabled={!name.trim() || paisa === null || channelProblem(sold) !== null}>Save</Button></div>
       </form>
     </Modal>
   );

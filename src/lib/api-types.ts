@@ -1732,6 +1732,11 @@ export interface paths {
                         couponCode?: string;
                         /** @description Delivery area, for its fee */
                         areaId?: string;
+                        /**
+                         * @description Sent by app versions that show app prices. Without it, regular prices apply
+                         * @enum {string}
+                         */
+                        channel?: "app";
                         /** @description A reward the customer holds */
                         voucherId?: string;
                         /** @description Beans to spend, in steps of 100 */
@@ -1947,6 +1952,11 @@ export interface paths {
                         payment: "cash" | "card_counter" | "safepay" | "easypaisa";
                         note?: string;
                         couponCode?: string;
+                        /**
+                         * @description Sent by app versions that show app prices. Without it, regular prices apply
+                         * @enum {string}
+                         */
+                        channel?: "app";
                         /** @description A reward the customer holds */
                         voucherId?: string;
                         /** @description Beans to spend, in steps of 100 */
@@ -4973,6 +4983,8 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        /** @enum {string} */
+                        channel?: "app";
                         message: string;
                     };
                 };
@@ -7303,6 +7315,7 @@ export interface paths {
             parameters: {
                 query: {
                     branchId: string;
+                    channel?: "counter" | "web" | "app";
                 };
                 header?: never;
                 path?: never;
@@ -7331,8 +7344,10 @@ export interface paths {
                                     slug: string;
                                     name: string;
                                     description: string;
-                                    /** @description Whole paisa */
+                                    /** @description The price in the channel asked for */
                                     basePrice: number;
+                                    /** @description The regular price, when this channel charges less */
+                                    regularPrice: number | null;
                                     imageKey: string | null;
                                     imageUrl: string | null;
                                     available: boolean;
@@ -7348,6 +7363,8 @@ export interface paths {
                                             name: string;
                                             /** @description Whole paisa */
                                             priceDelta: number;
+                                            /** @description What it adds at the regular price, when this channel charges less */
+                                            regularDelta: number | null;
                                             available: boolean;
                                             dineInOnly: boolean;
                                         }[];
@@ -7361,6 +7378,13 @@ export interface paths {
                                 description: string;
                                 /** @description Whole paisa */
                                 price: number;
+                                /** @description Whole paisa */
+                                regularPrice: number | null;
+                                /** @description App only: the price when eating in */
+                                dineInPrice: number | null;
+                                methods: ("pickup" | "delivery" | "dinein")[];
+                                /** @description 1 Monday to 7 Sunday; empty for every day */
+                                days: number[];
                                 window: {
                                     start: string;
                                     end: string;
@@ -9226,6 +9250,73 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/menu/app-discount": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Percent off regular items in the app
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: menu.manage.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        percent: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            percent: number;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/deals": {
         parameters: {
             query?: never;
@@ -9266,6 +9357,13 @@ export interface paths {
                             /** @default false */
                             allowLarge?: boolean;
                         }[];
+                        priceCounter?: number | null;
+                        priceWeb?: number | null;
+                        priceApp?: number | null;
+                        priceAppDineIn?: number | null;
+                        channels?: ("counter" | "web" | "app")[];
+                        methods?: ("pickup" | "delivery" | "dinein")[];
+                        days?: number[];
                     };
                 };
             };
@@ -9418,6 +9516,8 @@ export interface paths {
                     };
                     content: {
                         "application/json": {
+                            /** @description Percent off regular items in the app */
+                            appDiscountPct: number;
                             categories: {
                                 id: string;
                                 key: string;
@@ -9438,6 +9538,13 @@ export interface paths {
                                 categoryId: string;
                                 /** @description Whole paisa */
                                 basePrice: number;
+                                /** @description Whole paisa */
+                                priceCounter: number | null;
+                                /** @description Whole paisa */
+                                priceWeb: number | null;
+                                /** @description Whole paisa */
+                                priceApp: number | null;
+                                channels: ("counter" | "web" | "app")[];
                                 active: boolean;
                                 sort: number;
                                 imageKey: string | null;
@@ -9472,6 +9579,17 @@ export interface paths {
                                 description: string;
                                 /** @description Whole paisa */
                                 price: number;
+                                /** @description Whole paisa */
+                                priceCounter: number | null;
+                                /** @description Whole paisa */
+                                priceWeb: number | null;
+                                /** @description Whole paisa */
+                                priceApp: number | null;
+                                channels: ("counter" | "web" | "app")[];
+                                /** @description Whole paisa */
+                                priceAppDineIn: number | null;
+                                methods: ("pickup" | "delivery" | "dinein")[];
+                                days: number[];
                                 active: boolean;
                                 sort: number;
                                 imageUrl: string | null;
@@ -9634,6 +9752,10 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        priceCounter?: number | null;
+                        priceWeb?: number | null;
+                        priceApp?: number | null;
+                        channels?: ("counter" | "web" | "app")[];
                         name?: string;
                         description?: string;
                         basePrice?: number;
@@ -10287,6 +10409,13 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
+                        priceCounter?: number | null;
+                        priceWeb?: number | null;
+                        priceApp?: number | null;
+                        priceAppDineIn?: number | null;
+                        channels?: ("counter" | "web" | "app")[];
+                        methods?: ("pickup" | "delivery" | "dinein")[];
+                        days?: number[];
                         name?: string;
                         description?: string;
                         price?: number;
@@ -14661,7 +14790,7 @@ export interface paths {
         };
         /**
          * A preview page (random address, 15 minutes, example values only)
-         * @description Public. Rate limit group: lookup.
+         * @description Public.
          */
         get: {
             parameters: {
@@ -14708,6 +14837,978 @@ export interface paths {
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My notifications, newest first
+         * @description Needs a customer signed in to the app (Bearer).
+         */
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            unread: number;
+                            items: {
+                                id: string;
+                                /** @enum {string} */
+                                kind: "order" | "beans" | "voucher" | "deal" | "friends" | "offer";
+                                title: string;
+                                body: string;
+                                screen: string | null;
+                                refId: string | null;
+                                read: boolean;
+                                at: string;
+                            }[];
+                            nextBefore: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one (or all) as read
+         * @description Needs a customer signed in to the app (Bearer).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        id?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description No content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/app/notification-choices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which pushes I get
+         * @description Needs a customer signed in to the app (Bearer).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Offers, vouchers and daily reminders */
+                            offers: boolean;
+                            /** @description Orders, Beans and friends */
+                            updates: boolean;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Choose which pushes I get
+         * @description Needs a customer signed in to the app (Bearer).
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        offers?: boolean;
+                        updates?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Offers, vouchers and daily reminders */
+                            offers: boolean;
+                            /** @description Orders, Beans and friends */
+                            updates: boolean;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/app/popups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pop-ups to show when the app opens
+         * @description Needs a customer signed in to the app (Bearer).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            title: string;
+                            body: string;
+                            buttonLabel: string;
+                            /** @enum {string} */
+                            screen: "menu" | "deals" | "rewards" | "play" | "orders";
+                            /** @enum {string} */
+                            frequency: "once" | "daily";
+                            imageUrl: string | null;
+                        }[];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Automatic notifications and how many people they reach
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            settings: {
+                                daily: {
+                                    on: boolean;
+                                    time: string;
+                                    /** @description 1 Monday to 7 Sunday; empty for every day */
+                                    days: number[];
+                                    /** @description One a day, in turn */
+                                    messages: {
+                                        title: string;
+                                        body: string;
+                                    }[];
+                                };
+                                voucherActive: boolean;
+                                voucherEnding: boolean;
+                                beans: boolean;
+                                /** @description When a deal with set hours starts */
+                                deals: boolean;
+                                /** @description Two weeks after someone’s last order */
+                                comeBack: boolean;
+                            };
+                            defaults: {
+                                daily: {
+                                    on: boolean;
+                                    time: string;
+                                    /** @description 1 Monday to 7 Sunday; empty for every day */
+                                    days: number[];
+                                    /** @description One a day, in turn */
+                                    messages: {
+                                        title: string;
+                                        body: string;
+                                    }[];
+                                };
+                                voucherActive: boolean;
+                                voucherEnding: boolean;
+                                beans: boolean;
+                                /** @description When a deal with set hours starts */
+                                deals: boolean;
+                                /** @description Two weeks after someone’s last order */
+                                comeBack: boolean;
+                            };
+                            /** @description False until Firebase is set up on the server */
+                            pushReady: boolean;
+                            reach: number;
+                            phones: number;
+                            last7: {
+                                made: number;
+                                sent: number;
+                                read: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        /**
+         * Change the automatic notifications
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        daily: {
+                            on: boolean;
+                            time: string;
+                            /** @description 1 Monday to 7 Sunday; empty for every day */
+                            days: number[];
+                            /** @description One a day, in turn */
+                            messages: {
+                                title: string;
+                                body: string;
+                            }[];
+                        };
+                        voucherActive: boolean;
+                        voucherEnding: boolean;
+                        beans: boolean;
+                        /** @description When a deal with set hours starts */
+                        deals: boolean;
+                        /** @description Two weeks after someone’s last order */
+                        comeBack: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            daily: {
+                                on: boolean;
+                                time: string;
+                                /** @description 1 Monday to 7 Sunday; empty for every day */
+                                days: number[];
+                                /** @description One a day, in turn */
+                                messages: {
+                                    title: string;
+                                    body: string;
+                                }[];
+                            };
+                            voucherActive: boolean;
+                            voucherEnding: boolean;
+                            beans: boolean;
+                            /** @description When a deal with set hours starts */
+                            deals: boolean;
+                            /** @description Two weeks after someone’s last order */
+                            comeBack: boolean;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notifications/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a message to everyone now
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage. Needs an authenticator code from the last 5 minutes.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        body: string;
+                        /** @enum {string} */
+                        screen: "menu" | "deals" | "rewards" | "play" | "orders";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            sent: number;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/popups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Pop-ups
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            title: string;
+                            body: string;
+                            buttonLabel: string;
+                            /** @enum {string} */
+                            screen: "menu" | "deals" | "rewards" | "play" | "orders";
+                            /** @enum {string} */
+                            frequency: "once" | "daily";
+                            imageUrl: string | null;
+                            /** @enum {string} */
+                            audience: "all" | "new" | "returning";
+                            active: boolean;
+                            startsAt: string | null;
+                            endsAt: string | null;
+                        }[];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * New pop-up
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        body: string;
+                        buttonLabel: string;
+                        /** @enum {string} */
+                        screen: "menu" | "deals" | "rewards" | "play" | "orders";
+                        /** @enum {string} */
+                        audience: "all" | "new" | "returning";
+                        /** @enum {string} */
+                        frequency: "once" | "daily";
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        active: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/popups/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change a pop-up
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        title: string;
+                        body: string;
+                        buttonLabel: string;
+                        /** @enum {string} */
+                        screen: "menu" | "deals" | "rewards" | "play" | "orders";
+                        /** @enum {string} */
+                        audience: "all" | "new" | "returning";
+                        /** @enum {string} */
+                        frequency: "once" | "daily";
+                        /** Format: date-time */
+                        startsAt: string | null;
+                        /** Format: date-time */
+                        endsAt: string | null;
+                        active: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Delete a pop-up
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description No content */
+                204: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/popups/{id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Pop-up picture (JPEG, PNG or WebP; re-encoded on the server)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            /** @description At most 5 MB. */
+            requestBody: {
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            imageUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Remove the picture
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: marketing.manage.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            imageUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
         options?: never;
         head?: never;
         patch?: never;
