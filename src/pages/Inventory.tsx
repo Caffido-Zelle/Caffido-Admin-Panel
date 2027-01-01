@@ -176,7 +176,7 @@ function MoveModal({ item, kind, onClose, onSaved }: { item: StockItem; kind: 'r
     <Modal open onClose={onClose} title={`${kind === 'receive' ? 'Receive' : 'Count'} · ${item.name}`} width="max-w-sm">
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <p className="text-sm text-mute">In stock now: {qty(item.onHand)} {item.unit}</p>
-        <Field label={kind === 'receive' ? `Quantity received (${item.unit})` : `Counted on the shelf (${item.unit})`}><input className="input" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} autoFocus /></Field>
+        <Field label={kind === 'receive' ? `Quantity received (${item.unit})` : `Counted on the shelf (${item.unit})`}><input className="input" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} autoFocus data-focus /></Field>
         <Field label="Note"><input className="input" value={reason} maxLength={120} onChange={(e) => setReason(e.target.value)} placeholder={kind === 'receive' ? 'Invoice number…' : 'Weekly count…'} /></Field>
         <ErrorNote error={save.error} />
         <div className="flex justify-end gap-2"><Button tone="ghost" onClick={onClose}>Cancel</Button><Button type="submit" busy={save.isPending}>Save</Button></div>

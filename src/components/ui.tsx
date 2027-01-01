@@ -58,7 +58,11 @@ export function Modal({ open, onClose, title, children, width = 'max-w-lg' }: { 
   useEffect(() => {
     const d = ref.current;
     if (!d) return;
-    if (open && !d.open) d.showModal();
+    if (open && !d.open) {
+      d.showModal();
+      // The browser would focus the close button; a field marked for it gets the cursor instead.
+      d.querySelector<HTMLElement>('[data-focus]')?.focus();
+    }
     if (!open && d.open) d.close();
   }, [open]);
   return (
@@ -83,7 +87,7 @@ export function PageHead({ title, sub, children }: { title: string; sub?: string
         <h1 className="serif text-[30px] leading-tight">{title}</h1>
         {sub && <p className="mt-1 text-sm text-mute">{sub}</p>}
       </div>
-      {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">{children}</div>}
     </div>
   );
 }
@@ -100,7 +104,7 @@ export function ErrorNote({ error }: { error: unknown }) {
 /** Pill tab switcher, as in the approved design. */
 export function Seg<T extends string>({ options, value, onChange }: { options: readonly { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
   return (
-    <div className="inline-flex rounded-full bg-line/50 p-1" role="tablist">
+    <div className="inline-flex max-w-full overflow-x-auto rounded-full bg-line/50 p-1" role="tablist">
       {options.map((o) => (
         <button key={o.value} type="button" role="tab" aria-selected={value === o.value} onClick={() => onChange(o.value)} className={`h-9 whitespace-nowrap rounded-full px-4 text-sm font-semibold transition ${value === o.value ? 'bg-panel text-ink shadow-soft' : 'text-mute hover:text-ink'}`}>
           {o.label}

@@ -1,6 +1,6 @@
 import { createRootRoute, createRoute, createRouter, Link, Outlet, RouterProvider, useRouterState } from '@tanstack/react-router';
 import {
-  Armchair, LifeBuoy, Smartphone, Bell, Mail, Bike, Boxes, Calculator, ClipboardList, Globe, LayoutDashboard, LineChart, Megaphone, Gift, Settings as SettingsIcon, Users, Loader2, LogOut, Menu as MenuIcon, Moon,  Store, Sun, UserCog, UtensilsCrossed, X,
+  Armchair, LifeBuoy, Smartphone, Bell, Mail, Bike, Boxes, Calculator, ClipboardList, Globe, LayoutDashboard, LineChart, Megaphone, Gift, Settings as SettingsIcon, Users, Loader2, LogOut, Menu as MenuIcon, FileChartColumn, ReceiptText, Wallet, Moon,  Store, Sun, UserCog, UtensilsCrossed, X,
 } from 'lucide-react';
 import { type ComponentType, useState, useSyncExternalStore } from 'react';
 import { Logo } from './components/Logo';
@@ -12,6 +12,9 @@ import { Dashboard } from './pages/Dashboard';
 import { Login } from './pages/Login';
 import { MenuPage } from './pages/Menu';
 import { OrdersPage } from './pages/Orders';
+import { DrawerPage } from './pages/Drawer';
+import { ExpensesPage } from './pages/Expenses';
+import { ReportsPage } from './pages/Reports';
 import { PosPage } from './pages/Pos';
 import { StaffPage } from './pages/Staff';
 import { WebsitePage } from './pages/Website';
@@ -34,6 +37,7 @@ interface Nav { to: string; label: string; icon: ComponentType<{ size?: number }
 const NAV: Nav[] = [
   { to: '/', label: 'Overview', icon: LayoutDashboard, perm: 'orders.read', page: Dashboard },
   { to: '/pos', label: 'Point of sale', icon: Calculator, perm: 'orders.create.pos', page: PosPage },
+  { to: '/drawer', label: 'Cash drawer', icon: Wallet, perm: 'drawer.use', page: DrawerPage },
   { to: '/orders', label: 'Orders', icon: ClipboardList, perm: 'orders.read', page: OrdersPage },
   { to: '/dispatch', label: 'Riders & dispatch', icon: Bike, perm: 'dispatch.manage', page: DispatchPage },
   { to: '/tables', label: 'Tables & bookings', icon: Armchair, perm: 'tables.manage', page: TablesPage },
@@ -46,6 +50,8 @@ const NAV: Nav[] = [
   { to: '/notifications', label: 'Notifications', icon: Bell, perm: 'marketing.manage', page: NotificationsPage },
   { to: '/app-popup', label: 'App pop-up', icon: Smartphone, perm: 'marketing.manage', page: AppPopupPage },
   { to: '/emails', label: 'Emails', icon: Mail, perm: 'settings.manage', page: EmailsPage },
+  { to: '/expenses', label: 'Expenses & accounts', icon: ReceiptText, perm: 'expenses.manage', page: ExpensesPage },
+  { to: '/reports', label: 'Reports', icon: FileChartColumn, perm: 'finance.read', page: ReportsPage },
   { to: '/analytics', label: 'Analytics', icon: LineChart, perm: 'reports.read', page: AnalyticsPage },
   { to: '/website', label: 'Website', icon: Globe, perm: 'pagebuilder.manage', page: WebsitePage },
   { to: '/staff', label: 'Staff', icon: UserCog, perm: 'staff.read', page: StaffPage },

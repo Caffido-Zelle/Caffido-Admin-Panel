@@ -1851,7 +1851,9 @@ export interface paths {
                                 number: string;
                                 branchId: string;
                                 /** @enum {string} */
-                                channel: "web" | "app" | "pos";
+                                channel: "web" | "app" | "pos" | "foodpanda";
+                                /** @description The order number on Foodpanda */
+                                sourceRef: string | null;
                                 /** @enum {string} */
                                 method: "pickup" | "delivery" | "dinein";
                                 /** @enum {string} */
@@ -1977,7 +1979,9 @@ export interface paths {
                                 number: string;
                                 branchId: string;
                                 /** @enum {string} */
-                                channel: "web" | "app" | "pos";
+                                channel: "web" | "app" | "pos" | "foodpanda";
+                                /** @description The order number on Foodpanda */
+                                sourceRef: string | null;
                                 /** @enum {string} */
                                 method: "pickup" | "delivery" | "dinein";
                                 /** @enum {string} */
@@ -2072,7 +2076,9 @@ export interface paths {
                             number: string;
                             branchId: string;
                             /** @enum {string} */
-                            channel: "web" | "app" | "pos";
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
                             /** @enum {string} */
                             method: "pickup" | "delivery" | "dinein";
                             /** @enum {string} */
@@ -7355,6 +7361,8 @@ export interface paths {
                                     imageKey: string | null;
                                     imageUrl: string | null;
                                     available: boolean;
+                                    /** @description Ways of ordering it is sold for in this channel */
+                                    methods: ("pickup" | "delivery" | "dinein")[];
                                     optionGroups: {
                                         id: string;
                                         name: string;
@@ -7445,6 +7453,3512 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pos/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Menu and prices for the counter or for Foodpanda orders
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.create.pos.
+         */
+        get: {
+            parameters: {
+                query: {
+                    branchId: string;
+                    source?: "counter" | "foodpanda";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            categories: {
+                                id: string;
+                                key: string;
+                                name: string;
+                                /** @enum {string} */
+                                brand: "caffido" | "icy-kream";
+                                description: string;
+                                /** @description Uploaded photo; null means use one from the category */
+                                imageUrl: string | null;
+                                products: {
+                                    id: string;
+                                    slug: string;
+                                    name: string;
+                                    description: string;
+                                    /** @description The price in the channel asked for */
+                                    basePrice: number;
+                                    /** @description The regular price, when this channel charges less */
+                                    regularPrice: number | null;
+                                    imageKey: string | null;
+                                    imageUrl: string | null;
+                                    available: boolean;
+                                    /** @description Ways of ordering it is sold for in this channel */
+                                    methods: ("pickup" | "delivery" | "dinein")[];
+                                    optionGroups: {
+                                        id: string;
+                                        name: string;
+                                        minSelect: number;
+                                        maxSelect: number;
+                                        /** @description Whole paisa */
+                                        flatPrice: number | null;
+                                        options: {
+                                            id: string;
+                                            name: string;
+                                            /** @description Whole paisa */
+                                            priceDelta: number;
+                                            /** @description What it adds at the regular price, when this channel charges less */
+                                            regularDelta: number | null;
+                                            available: boolean;
+                                            dineInOnly: boolean;
+                                        }[];
+                                    }[];
+                                }[];
+                            }[];
+                            deals: {
+                                id: string;
+                                slug: string;
+                                name: string;
+                                description: string;
+                                /** @description Whole paisa */
+                                price: number;
+                                /** @description Whole paisa */
+                                regularPrice: number | null;
+                                /** @description App only: the price when eating in */
+                                dineInPrice: number | null;
+                                methods: ("pickup" | "delivery" | "dinein")[];
+                                /** @description 1 Monday to 7 Sunday; empty for every day */
+                                days: number[];
+                                window: {
+                                    start: string;
+                                    end: string;
+                                } | null;
+                                availableNow: boolean;
+                                /** @description Uploaded photo; null means show the first item */
+                                imageUrl: string | null;
+                                slots: {
+                                    id: string;
+                                    label: string;
+                                    /** @description Whole paisa */
+                                    includedUpTo: number | null;
+                                    allowLarge: boolean;
+                                    products: {
+                                        id: string;
+                                        name: string;
+                                        /** @description Whole paisa */
+                                        extra: number;
+                                        /** @description Whole paisa */
+                                        largeExtra: number | null;
+                                    }[];
+                                }[];
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Cash, bank and Foodpanda accounts (balances with the right permission)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.add.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            /** @enum {string|null} */
+                            key: "cash" | "bank" | "foodpanda" | null;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "cash" | "bank" | "wallet" | "foodpanda";
+                            bankName: string | null;
+                            title: string | null;
+                            /** @description Only with accounts.manage */
+                            number: string | null;
+                            takesCard: boolean;
+                            takesTransfer: boolean;
+                            takesOnline: boolean;
+                            /** @description Whole paisa */
+                            openingBalance: number;
+                            active: boolean;
+                            /** @description Only with accounts.manage or finance.read */
+                            balance: number | null;
+                        }[];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a bank or wallet account
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: accounts.manage. Needs an authenticator code from the last 5 minutes.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @default  */
+                        bankName?: string;
+                        /**
+                         * @description Name on the account
+                         * @default
+                         */
+                        title?: string;
+                        /**
+                         * @description Account number or IBAN; stored encrypted
+                         * @default
+                         */
+                        number?: string;
+                        /** @default false */
+                        takesCard?: boolean;
+                        /** @default true */
+                        takesTransfer?: boolean;
+                        /** @default false */
+                        takesOnline?: boolean;
+                        /** @default 0 */
+                        openingBalance?: number;
+                        /** @enum {string} */
+                        kind: "bank" | "wallet";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/transfer-accounts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Accounts a customer can send a bank transfer to
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.create.pos.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            name: string;
+                            bankName: string | null;
+                            title: string | null;
+                            number: string | null;
+                        }[];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an account, or which payments go to it
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: accounts.manage. Needs an authenticator code from the last 5 minutes.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        bankName?: string;
+                        /** @description Name on the account */
+                        title?: string;
+                        /** @description Account number or IBAN; stored encrypted */
+                        number?: string;
+                        takesCard?: boolean;
+                        takesTransfer?: boolean;
+                        takesOnline?: boolean;
+                        openingBalance?: number;
+                        active?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/branches/{id}/transfers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move money between accounts, or in from or out to the owner
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: accounts.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Null: money put in by the owner */
+                        fromId: (string) | null;
+                        /** @description Null: money taken out by the owner */
+                        toId: (string) | null;
+                        /** @description What arrives */
+                        amount: number;
+                        /**
+                         * @description Kept by the sender on top of the amount, e.g. Foodpanda’s commission; recorded as an expense
+                         * @default 0
+                         */
+                        fee?: number;
+                        feeCategoryId?: string;
+                        /** Format: date */
+                        date?: string;
+                        /** @default  */
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/accounts/{id}/statement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One account line by line with its running balance
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: accounts.manage.
+         */
+        get: {
+            parameters: {
+                query: {
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            account: {
+                                id: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "cash" | "bank" | "wallet" | "foodpanda";
+                            };
+                            from: string;
+                            to: string;
+                            /** @description Whole paisa */
+                            opening: number;
+                            /** @description Whole paisa */
+                            closing: number;
+                            /** @description Whole paisa */
+                            moneyIn: number;
+                            /** @description Whole paisa */
+                            moneyOut: number;
+                            rows: {
+                                at: string;
+                                /** @enum {string} */
+                                type: "sale" | "refund" | "expense" | "transfer" | "owner" | "correction";
+                                text: string;
+                                ref: string | null;
+                                /** @description Whole paisa */
+                                in: number;
+                                /** @description Whole paisa */
+                                out: number;
+                                /** @description Whole paisa */
+                                balance: number;
+                                fileId: string | null;
+                            }[];
+                            /** @description More rows exist than are shown; choose a shorter period */
+                            cut: boolean;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/drawer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The open cash shift, if any
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: drawer.use.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            open: {
+                                id: string;
+                                number: string;
+                                label: string | null;
+                                openedBy: string;
+                                openedAt: string;
+                                /** @description Whole paisa */
+                                openingExpected: number | null;
+                                /** @description Whole paisa */
+                                openingCash: number;
+                                openingNote: string | null;
+                                closedBy: string | null;
+                                closedAt: string | null;
+                                /** @description Hidden from cashiers until they have counted */
+                                expected: number | null;
+                                /** @description Whole paisa */
+                                counted: number | null;
+                                /** @description Whole paisa */
+                                difference: number | null;
+                                /** @description Whole paisa */
+                                removed: number;
+                                /** @description Whole paisa */
+                                left: number | null;
+                                closingNote: string | null;
+                            } | null;
+                            /** @description What the last shift left in the drawer */
+                            lastLeft: number | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/drawer/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a shift with the cash counted
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: drawer.use.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        cash: number;
+                        /** @description How many of each note and coin (rupees) */
+                        counts?: {
+                            [key: string]: number;
+                        };
+                        /** @default  */
+                        label?: string;
+                        /** @default  */
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/drawer/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put cash in or take it out during a shift
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: drawer.use.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        direction: "in" | "out";
+                        amount: number;
+                        /**
+                         * @description The other account; null for the owner
+                         * @default null
+                         */
+                        accountId?: (string) | null;
+                        note: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/drawer/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * End the shift with the cash counted
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: drawer.use.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Counted */
+                        cash: number;
+                        /** @description How many of each note and coin (rupees) */
+                        counts?: {
+                            [key: string]: number;
+                        };
+                        /**
+                         * @description Taken out after counting
+                         * @default 0
+                         */
+                        removed?: number;
+                        /**
+                         * @description The bank account it goes to; null for the owner
+                         * @default null
+                         */
+                        removedTo?: (string) | null;
+                        /** @default  */
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/drawer/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Closed shifts (cashiers see their own)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: drawer.use.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    before?: string;
+                    from?: string;
+                    to?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            sessions: {
+                                id: string;
+                                number: string;
+                                label: string | null;
+                                openedBy: string;
+                                openedAt: string;
+                                /** @description Whole paisa */
+                                openingExpected: number | null;
+                                /** @description Whole paisa */
+                                openingCash: number;
+                                openingNote: string | null;
+                                closedBy: string | null;
+                                closedAt: string | null;
+                                /** @description Hidden from cashiers until they have counted */
+                                expected: number | null;
+                                /** @description Whole paisa */
+                                counted: number | null;
+                                /** @description Whole paisa */
+                                difference: number | null;
+                                /** @description Whole paisa */
+                                removed: number;
+                                /** @description Whole paisa */
+                                left: number | null;
+                                closingNote: string | null;
+                            }[];
+                            nextBefore: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/drawer/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shift closing report
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: drawer.use.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            session: {
+                                id: string;
+                                number: string;
+                                label: string | null;
+                                openedBy: string;
+                                openedAt: string;
+                                /** @description Whole paisa */
+                                openingExpected: number | null;
+                                /** @description Whole paisa */
+                                openingCash: number;
+                                openingNote: string | null;
+                                closedBy: string | null;
+                                closedAt: string | null;
+                                /** @description Hidden from cashiers until they have counted */
+                                expected: number | null;
+                                /** @description Whole paisa */
+                                counted: number | null;
+                                /** @description Whole paisa */
+                                difference: number | null;
+                                /** @description Whole paisa */
+                                removed: number;
+                                /** @description Whole paisa */
+                                left: number | null;
+                                closingNote: string | null;
+                            };
+                            cash: {
+                                /** @description Whole paisa */
+                                opening: number;
+                                /** @description Whole paisa */
+                                sales: number;
+                                /** @description Cash riders collected at the door */
+                                deliveries: number;
+                                /** @description Whole paisa */
+                                refunds: number;
+                                /** @description Whole paisa */
+                                expenses: number;
+                                /** @description Whole paisa */
+                                moneyIn: number;
+                                /** @description Whole paisa */
+                                moneyOut: number;
+                                /** @description Whole paisa */
+                                expected: number;
+                            } | null;
+                            payments: {
+                                method: string;
+                                count: number;
+                                /** @description Whole paisa */
+                                amount: number;
+                                /** @description Whole paisa */
+                                refunds: number;
+                            }[];
+                            sales: {
+                                orders: number;
+                                /** @description Whole paisa */
+                                gross: number;
+                                /** @description Whole paisa */
+                                discounts: number;
+                                /** @description Whole paisa */
+                                tax: number;
+                                /** @description Whole paisa */
+                                delivery: number;
+                                /** @description Whole paisa */
+                                total: number;
+                            };
+                            sources: {
+                                channel: string;
+                                method: string;
+                                orders: number;
+                                /** @description Whole paisa */
+                                total: number;
+                            }[];
+                            items: {
+                                name: string;
+                                quantity: number;
+                                /** @description Whole paisa */
+                                amount: number;
+                            }[];
+                            expenses: {
+                                at: string;
+                                text: string;
+                                /** @description Whole paisa */
+                                amount: number;
+                                by: string;
+                            }[];
+                            moves: {
+                                at: string;
+                                text: string;
+                                /** @description Whole paisa */
+                                amount: number;
+                                by: string;
+                            }[];
+                            refunds: {
+                                at: string;
+                                text: string;
+                                /** @description Whole paisa */
+                                amount: number;
+                                by: string;
+                            }[];
+                            counts: {
+                                opening: {
+                                    [key: string]: number;
+                                } | null;
+                                closing: {
+                                    [key: string]: number;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/expenses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expenses and unpaid bills
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.manage.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    from?: string;
+                    to?: string;
+                    categoryId?: string;
+                    status?: "paid" | "unpaid" | "void";
+                    q?: string;
+                    before?: string;
+                };
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            expenses: {
+                                id: string;
+                                number: string;
+                                categoryId: string;
+                                category: string;
+                                supplierId: string | null;
+                                payee: string | null;
+                                billNo: string | null;
+                                note: string | null;
+                                /** @description Whole paisa */
+                                amount: number;
+                                spentOn: string;
+                                dueOn: string | null;
+                                accountId: string | null;
+                                account: string | null;
+                                paidAt: string | null;
+                                fileId: string | null;
+                                by: string;
+                                createdAt: string;
+                                void: {
+                                    at: string;
+                                    by: string;
+                                    reason: string;
+                                } | null;
+                                canVoid: boolean;
+                            }[];
+                            nextBefore: string | null;
+                            /** @description Whole paisa */
+                            total: number;
+                            unpaid: {
+                                count: number;
+                                /** @description Whole paisa */
+                                amount: number;
+                                overdue: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Record an expense, paid or to pay later
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.add.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        categoryId: string;
+                        /** @default null */
+                        supplierId?: (string) | null;
+                        /** @default  */
+                        payee?: string;
+                        /** @default  */
+                        billNo?: string;
+                        /** @default  */
+                        note?: string;
+                        amount: number;
+                        /** Format: date */
+                        spentOn: string;
+                        /** @description Paid from; null for a bill to pay later */
+                        accountId: (string) | null;
+                        /**
+                         * Format: date
+                         * @default null
+                         */
+                        dueOn?: string | null;
+                        /** @description Photo of the bill (POST /files) */
+                        fileId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Correct the details (never the amount)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.manage.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        categoryId?: string;
+                        supplierId?: (string) | null;
+                        payee?: string;
+                        billNo?: string;
+                        note?: string;
+                        /** Format: date */
+                        dueOn?: string | null;
+                        fileId?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/expenses/{id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pay an unpaid bill
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        accountId: string;
+                        /** Format: date */
+                        date?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expenses/{id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an expense entered by mistake
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expense-categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Expense categories
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.add.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            name: string;
+                            /** @enum {string} */
+                            kind: "stock" | "running";
+                            active: boolean;
+                            used: number;
+                        }[];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Add a category
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name: string;
+                        /** @enum {string} */
+                        kind: "stock" | "running";
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/expense-categories/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Rename or switch off a category
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: expenses.manage.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        name?: string;
+                        /** @enum {string} */
+                        kind?: "stock" | "running";
+                        active?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a payment screenshot or a bill photo (private; re-encoded on the server)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer).
+         */
+        post: {
+            parameters: {
+                query: {
+                    branchId: string;
+                    purpose: "payment" | "expense";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description At most 5 MB. */
+            requestBody: {
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/files/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A private photo, for staff who may see it
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Server-sent events: `event: order` with JSON { orderId, status }; a comment line every 25 seconds keeps it open. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/event-stream": string;
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which actions need a code, and who can give it
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer).
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rules: {
+                                /** @enum {string} */
+                                discount: "none" | "self" | "staff" | "manager";
+                                /** @enum {string} */
+                                edit: "none" | "self" | "staff" | "manager";
+                                /** @enum {string} */
+                                cancel: "none" | "self" | "staff" | "manager";
+                                /** @enum {string} */
+                                refund: "none" | "self" | "staff" | "manager";
+                                discountFreePct: number;
+                            };
+                            people: {
+                                id: string;
+                                name: string;
+                                role: string;
+                                manager: boolean;
+                                hasPin: boolean;
+                            }[];
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve an action with a PIN or code; returns a one-time approval
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer).
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        branchId: string;
+                        actions: ("discount" | "edit" | "cancel" | "refund")[];
+                        approverId: string;
+                        code: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Send this with the action; works once, for 5 minutes */
+                            approval: string;
+                            by: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/finance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Everything for a period: sales, payments, expenses, profit, accounts, shifts
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: finance.read.
+         */
+        get: {
+            parameters: {
+                query: {
+                    branchId: string;
+                    from: string;
+                    to: string;
+                    group?: "day" | "week" | "month";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            branch: string;
+                            from: string;
+                            to: string;
+                            /** @enum {string} */
+                            group: "day" | "week" | "month";
+                            dayStart: string;
+                            madeAt: string;
+                            totals: {
+                                orders: number;
+                                /** @description Items before discounts */
+                                gross: number;
+                                /** @description Whole paisa */
+                                discounts: number;
+                                /** @description After discounts, before tax */
+                                net: number;
+                                /** @description Whole paisa */
+                                tax: number;
+                                /** @description Whole paisa */
+                                delivery: number;
+                                /** @description What customers were charged */
+                                total: number;
+                                /** @description Whole paisa */
+                                average: number;
+                                items: number;
+                                /** @description Whole paisa */
+                                refunds: number;
+                                /** @description Whole paisa */
+                                refundedTax: number;
+                                cancelled: number;
+                                /** @description Whole paisa */
+                                cancelledAmount: number;
+                                unpaid: number;
+                                /** @description Whole paisa */
+                                unpaidAmount: number;
+                                /** @description Whole paisa */
+                                expenses: number;
+                                /** @description Whole paisa */
+                                netProfit: number;
+                            };
+                            previous: {
+                                from: string;
+                                to: string;
+                                orders: number;
+                                /** @description Whole paisa */
+                                net: number;
+                                /** @description Whole paisa */
+                                total: number;
+                                /** @description Whole paisa */
+                                expenses: number;
+                                /** @description Whole paisa */
+                                netProfit: number;
+                            };
+                            periods: {
+                                key: string;
+                                orders: number;
+                                /** @description Items before discounts */
+                                gross: number;
+                                /** @description Whole paisa */
+                                discounts: number;
+                                /** @description After discounts, before tax */
+                                net: number;
+                                /** @description Whole paisa */
+                                tax: number;
+                                /** @description Whole paisa */
+                                delivery: number;
+                                /** @description What customers were charged */
+                                total: number;
+                                /** @description Whole paisa */
+                                refunds: number;
+                                /** @description Whole paisa */
+                                expenses: number;
+                                /** @description Whole paisa */
+                                profit: number;
+                            }[];
+                            sources: {
+                                channel: string;
+                                method: string;
+                                orders: number;
+                                /** @description Items before discounts */
+                                gross: number;
+                                /** @description Whole paisa */
+                                discounts: number;
+                                /** @description After discounts, before tax */
+                                net: number;
+                                /** @description Whole paisa */
+                                tax: number;
+                                /** @description Whole paisa */
+                                delivery: number;
+                                /** @description What customers were charged */
+                                total: number;
+                            }[];
+                            items: {
+                                name: string;
+                                category: string;
+                                deal: boolean;
+                                quantity: number;
+                                /** @description Whole paisa */
+                                amount: number;
+                                /** @description Whole paisa */
+                                recipeCost: number | null;
+                            }[];
+                            categories: {
+                                name: string;
+                                quantity: number;
+                                /** @description Whole paisa */
+                                amount: number;
+                            }[];
+                            payments: {
+                                method: string;
+                                count: number;
+                                /** @description Whole paisa */
+                                amount: number;
+                                /** @description Whole paisa */
+                                refunds: number;
+                            }[];
+                            hours: {
+                                hour: number;
+                                orders: number;
+                                /** @description Whole paisa */
+                                total: number;
+                            }[];
+                            weekdays: {
+                                /** @description 1 Monday to 7 Sunday */
+                                weekday: number;
+                                orders: number;
+                                /** @description Whole paisa */
+                                total: number;
+                            }[];
+                            staff: {
+                                name: string;
+                                orders: number;
+                                /** @description Whole paisa */
+                                total: number;
+                                /** @description Whole paisa */
+                                discounts: number;
+                            }[];
+                            discounts: {
+                                name: string;
+                                /** @enum {string} */
+                                kind: "staff" | "coupon" | "reward";
+                                orders: number;
+                                /** @description Whole paisa */
+                                amount: number;
+                            }[];
+                            staffDiscounts: {
+                                at: string;
+                                number: string;
+                                /** @description Whole paisa */
+                                amount: number;
+                                rule: string;
+                                reason: string | null;
+                                by: string;
+                                approvedBy: string | null;
+                            }[];
+                            refunds: {
+                                at: string;
+                                number: string;
+                                /** @description Whole paisa */
+                                amount: number;
+                                kind: string;
+                                reason: string;
+                                by: string;
+                                account: string;
+                            }[];
+                            cancelled: {
+                                at: string;
+                                number: string;
+                                channel: string;
+                                /** @description Whole paisa */
+                                total: number;
+                                reason: string | null;
+                                by: string | null;
+                                approvedBy: string | null;
+                                /** @description Paid and not refunded */
+                                kept: number;
+                            }[];
+                            unpaid: {
+                                at: string;
+                                number: string;
+                                channel: string;
+                                method: string;
+                                status: string;
+                                /** @description Whole paisa */
+                                due: number;
+                            }[];
+                            expenses: {
+                                date: string;
+                                number: string;
+                                category: string;
+                                payee: string | null;
+                                note: string | null;
+                                account: string | null;
+                                /** @description Whole paisa */
+                                amount: number;
+                            }[];
+                            profit: {
+                                /** @description Items after discounts */
+                                sales: number;
+                                /** @description Whole paisa */
+                                delivery: number;
+                                /** @description Refunds on sales that stand, without their tax */
+                                refunds: number;
+                                /** @description Whole paisa */
+                                income: number;
+                                costOfSales: {
+                                    name: string;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                }[];
+                                /** @description Whole paisa */
+                                grossProfit: number;
+                                running: {
+                                    name: string;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                }[];
+                                /** @description Everything spent */
+                                expenses: number;
+                                /** @description Whole paisa */
+                                netProfit: number;
+                                /** @description Drawer over (+) or short (−) */
+                                cashDifference: number;
+                            };
+                            accounts: {
+                                id: string;
+                                name: string;
+                                /** @enum {string} */
+                                kind: "cash" | "bank" | "wallet" | "foodpanda";
+                                /** @description Whole paisa */
+                                opening: number;
+                                /** @description Whole paisa */
+                                sales: number;
+                                /** @description Whole paisa */
+                                refunds: number;
+                                /** @description Whole paisa */
+                                expenses: number;
+                                /** @description Whole paisa */
+                                movedIn: number;
+                                /** @description Whole paisa */
+                                movedOut: number;
+                                /** @description Whole paisa */
+                                closing: number;
+                            }[];
+                            drawers: {
+                                id: string;
+                                number: string;
+                                label: string | null;
+                                openedBy: string;
+                                openedAt: string;
+                                /** @description Whole paisa */
+                                openingExpected: number | null;
+                                /** @description Whole paisa */
+                                openingCash: number;
+                                openingNote: string | null;
+                                closedBy: string | null;
+                                closedAt: string | null;
+                                /** @description Hidden from cashiers until they have counted */
+                                expected: number | null;
+                                /** @description Whole paisa */
+                                counted: number | null;
+                                /** @description Whole paisa */
+                                difference: number | null;
+                                /** @description Whole paisa */
+                                removed: number;
+                                /** @description Whole paisa */
+                                left: number | null;
+                                closingNote: string | null;
+                            }[];
+                            foodpanda: {
+                                orders: number;
+                                /** @description Whole paisa */
+                                sales: number;
+                                /** @description Whole paisa */
+                                paidOut: number;
+                                /** @description Whole paisa */
+                                fees: number;
+                                /** @description Still owed by Foodpanda */
+                                balance: number;
+                            };
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every order of a period
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: finance.read.
+         */
+        get: {
+            parameters: {
+                query: {
+                    branchId: string;
+                    from: string;
+                    to: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            rows: {
+                                at: string;
+                                number: string;
+                                channel: string;
+                                sourceRef: string | null;
+                                method: string;
+                                status: string;
+                                paymentStatus: string;
+                                paidBy: string;
+                                /** @description Whole paisa */
+                                gross: number;
+                                /** @description Whole paisa */
+                                discount: number;
+                                /** @description Whole paisa */
+                                tax: number;
+                                /** @description Whole paisa */
+                                delivery: number;
+                                /** @description Whole paisa */
+                                total: number;
+                                by: string | null;
+                            }[];
+                            cut: boolean;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/branches/{id}/day-closings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Closed days
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: finance.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            day: string;
+                            closedBy: string;
+                            closedAt: string;
+                            note: string | null;
+                            /** @description Whole paisa */
+                            total: number;
+                            /** @description Whole paisa */
+                            net: number;
+                            orders: number;
+                            /** @description Whole paisa */
+                            expenses: number;
+                            /** @description Whole paisa */
+                            netProfit: number;
+                            /** @description Orders and money recorded for this day after it was closed */
+                            changedSince: number;
+                        }[];
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        /**
+         * Close a day and keep its figures
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: finance.read.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: date */
+                        day: string;
+                        /** @default  */
+                        note?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/day-closings/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A closed day as it stood
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: finance.read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            day: string;
+                            closedBy: string;
+                            closedAt: string;
+                            note: string | null;
+                            report: {
+                                branch: string;
+                                from: string;
+                                to: string;
+                                /** @enum {string} */
+                                group: "day" | "week" | "month";
+                                dayStart: string;
+                                madeAt: string;
+                                totals: {
+                                    orders: number;
+                                    /** @description Items before discounts */
+                                    gross: number;
+                                    /** @description Whole paisa */
+                                    discounts: number;
+                                    /** @description After discounts, before tax */
+                                    net: number;
+                                    /** @description Whole paisa */
+                                    tax: number;
+                                    /** @description Whole paisa */
+                                    delivery: number;
+                                    /** @description What customers were charged */
+                                    total: number;
+                                    /** @description Whole paisa */
+                                    average: number;
+                                    items: number;
+                                    /** @description Whole paisa */
+                                    refunds: number;
+                                    /** @description Whole paisa */
+                                    refundedTax: number;
+                                    cancelled: number;
+                                    /** @description Whole paisa */
+                                    cancelledAmount: number;
+                                    unpaid: number;
+                                    /** @description Whole paisa */
+                                    unpaidAmount: number;
+                                    /** @description Whole paisa */
+                                    expenses: number;
+                                    /** @description Whole paisa */
+                                    netProfit: number;
+                                };
+                                previous: {
+                                    from: string;
+                                    to: string;
+                                    orders: number;
+                                    /** @description Whole paisa */
+                                    net: number;
+                                    /** @description Whole paisa */
+                                    total: number;
+                                    /** @description Whole paisa */
+                                    expenses: number;
+                                    /** @description Whole paisa */
+                                    netProfit: number;
+                                };
+                                periods: {
+                                    key: string;
+                                    orders: number;
+                                    /** @description Items before discounts */
+                                    gross: number;
+                                    /** @description Whole paisa */
+                                    discounts: number;
+                                    /** @description After discounts, before tax */
+                                    net: number;
+                                    /** @description Whole paisa */
+                                    tax: number;
+                                    /** @description Whole paisa */
+                                    delivery: number;
+                                    /** @description What customers were charged */
+                                    total: number;
+                                    /** @description Whole paisa */
+                                    refunds: number;
+                                    /** @description Whole paisa */
+                                    expenses: number;
+                                    /** @description Whole paisa */
+                                    profit: number;
+                                }[];
+                                sources: {
+                                    channel: string;
+                                    method: string;
+                                    orders: number;
+                                    /** @description Items before discounts */
+                                    gross: number;
+                                    /** @description Whole paisa */
+                                    discounts: number;
+                                    /** @description After discounts, before tax */
+                                    net: number;
+                                    /** @description Whole paisa */
+                                    tax: number;
+                                    /** @description Whole paisa */
+                                    delivery: number;
+                                    /** @description What customers were charged */
+                                    total: number;
+                                }[];
+                                items: {
+                                    name: string;
+                                    category: string;
+                                    deal: boolean;
+                                    quantity: number;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                    /** @description Whole paisa */
+                                    recipeCost: number | null;
+                                }[];
+                                categories: {
+                                    name: string;
+                                    quantity: number;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                }[];
+                                payments: {
+                                    method: string;
+                                    count: number;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                    /** @description Whole paisa */
+                                    refunds: number;
+                                }[];
+                                hours: {
+                                    hour: number;
+                                    orders: number;
+                                    /** @description Whole paisa */
+                                    total: number;
+                                }[];
+                                weekdays: {
+                                    /** @description 1 Monday to 7 Sunday */
+                                    weekday: number;
+                                    orders: number;
+                                    /** @description Whole paisa */
+                                    total: number;
+                                }[];
+                                staff: {
+                                    name: string;
+                                    orders: number;
+                                    /** @description Whole paisa */
+                                    total: number;
+                                    /** @description Whole paisa */
+                                    discounts: number;
+                                }[];
+                                discounts: {
+                                    name: string;
+                                    /** @enum {string} */
+                                    kind: "staff" | "coupon" | "reward";
+                                    orders: number;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                }[];
+                                staffDiscounts: {
+                                    at: string;
+                                    number: string;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                    rule: string;
+                                    reason: string | null;
+                                    by: string;
+                                    approvedBy: string | null;
+                                }[];
+                                refunds: {
+                                    at: string;
+                                    number: string;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                    kind: string;
+                                    reason: string;
+                                    by: string;
+                                    account: string;
+                                }[];
+                                cancelled: {
+                                    at: string;
+                                    number: string;
+                                    channel: string;
+                                    /** @description Whole paisa */
+                                    total: number;
+                                    reason: string | null;
+                                    by: string | null;
+                                    approvedBy: string | null;
+                                    /** @description Paid and not refunded */
+                                    kept: number;
+                                }[];
+                                unpaid: {
+                                    at: string;
+                                    number: string;
+                                    channel: string;
+                                    method: string;
+                                    status: string;
+                                    /** @description Whole paisa */
+                                    due: number;
+                                }[];
+                                expenses: {
+                                    date: string;
+                                    number: string;
+                                    category: string;
+                                    payee: string | null;
+                                    note: string | null;
+                                    account: string | null;
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                }[];
+                                profit: {
+                                    /** @description Items after discounts */
+                                    sales: number;
+                                    /** @description Whole paisa */
+                                    delivery: number;
+                                    /** @description Refunds on sales that stand, without their tax */
+                                    refunds: number;
+                                    /** @description Whole paisa */
+                                    income: number;
+                                    costOfSales: {
+                                        name: string;
+                                        /** @description Whole paisa */
+                                        amount: number;
+                                    }[];
+                                    /** @description Whole paisa */
+                                    grossProfit: number;
+                                    running: {
+                                        name: string;
+                                        /** @description Whole paisa */
+                                        amount: number;
+                                    }[];
+                                    /** @description Everything spent */
+                                    expenses: number;
+                                    /** @description Whole paisa */
+                                    netProfit: number;
+                                    /** @description Drawer over (+) or short (−) */
+                                    cashDifference: number;
+                                };
+                                accounts: {
+                                    id: string;
+                                    name: string;
+                                    /** @enum {string} */
+                                    kind: "cash" | "bank" | "wallet" | "foodpanda";
+                                    /** @description Whole paisa */
+                                    opening: number;
+                                    /** @description Whole paisa */
+                                    sales: number;
+                                    /** @description Whole paisa */
+                                    refunds: number;
+                                    /** @description Whole paisa */
+                                    expenses: number;
+                                    /** @description Whole paisa */
+                                    movedIn: number;
+                                    /** @description Whole paisa */
+                                    movedOut: number;
+                                    /** @description Whole paisa */
+                                    closing: number;
+                                }[];
+                                drawers: {
+                                    id: string;
+                                    number: string;
+                                    label: string | null;
+                                    openedBy: string;
+                                    openedAt: string;
+                                    /** @description Whole paisa */
+                                    openingExpected: number | null;
+                                    /** @description Whole paisa */
+                                    openingCash: number;
+                                    openingNote: string | null;
+                                    closedBy: string | null;
+                                    closedAt: string | null;
+                                    /** @description Hidden from cashiers until they have counted */
+                                    expected: number | null;
+                                    /** @description Whole paisa */
+                                    counted: number | null;
+                                    /** @description Whole paisa */
+                                    difference: number | null;
+                                    /** @description Whole paisa */
+                                    removed: number;
+                                    /** @description Whole paisa */
+                                    left: number | null;
+                                    closingNote: string | null;
+                                }[];
+                                foodpanda: {
+                                    orders: number;
+                                    /** @description Whole paisa */
+                                    sales: number;
+                                    /** @description Whole paisa */
+                                    paidOut: number;
+                                    /** @description Whole paisa */
+                                    fees: number;
+                                    /** @description Still owed by Foodpanda */
+                                    balance: number;
+                                };
+                            };
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/day-closings/{id}/reopen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reopen a closed day
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: accounts.manage.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Change the items or discount of an open order
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.transition.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        keep: {
+                            itemId: string;
+                            quantity: number;
+                        }[];
+                        /** @default [] */
+                        add?: ({
+                            productId: string;
+                            quantity: number;
+                            /** @default [] */
+                            optionIds?: (string)[];
+                        } | {
+                            dealId: string;
+                            quantity: number;
+                            picks: (string)[];
+                            large?: boolean[];
+                        })[];
+                        /** @description Null removes the discount; left out keeps it */
+                        discount?: {
+                            /** @enum {string} */
+                            kind: "pct" | "amount";
+                            /** @description Percent, or paisa */
+                            value: number;
+                            /** @default  */
+                            reason?: string;
+                        } | null;
+                        /** @default  */
+                        reason?: string;
+                        approval?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            number: string;
+                            branchId: string;
+                            /** @enum {string} */
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
+                            /** @enum {string} */
+                            method: "pickup" | "delivery" | "dinein";
+                            /** @enum {string} */
+                            status: "pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled";
+                            /** @enum {string} */
+                            paymentStatus: "unpaid" | "pending" | "paid" | "refunded" | "partially_refunded";
+                            /** @description Whole paisa */
+                            subtotal: number;
+                            /** @description Whole paisa */
+                            discount: number;
+                            /** @description Whole paisa */
+                            tax: number;
+                            /** @description Whole paisa */
+                            deliveryFee: number;
+                            /** @description Whole paisa */
+                            total: number;
+                            scheduledFor: string | null;
+                            createdAt: string;
+                            items: {
+                                name: string;
+                                quantity: number;
+                                /** @description Whole paisa */
+                                unitPrice: number;
+                                /** @description Whole paisa */
+                                lineTotal: number;
+                                options: string[];
+                                id: string;
+                            }[];
+                            note: string | null;
+                            /** @description Only for roles with customers.read */
+                            customer: {
+                                name: string | null;
+                                phone: string | null;
+                                address: string | null;
+                            } | null;
+                            /** @description Statuses this staff member may move the order to now */
+                            next: ("pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled")[];
+                            /** @description Still to be paid */
+                            due: number;
+                            /** @description To give back after the order became cheaper */
+                            overpaid: number;
+                            /** @description Received and not yet given back */
+                            refundable: number;
+                            paidBy: string[];
+                            staffDiscount: {
+                                /** @description Whole paisa */
+                                amount: number;
+                                /** @enum {string} */
+                                kind: "pct" | "amount";
+                                value: number;
+                                reason: string | null;
+                            } | null;
+                            edited: boolean;
+                            cancelReason: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/payment": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the money for an unpaid order
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.create.pos.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        payment: "cash" | "card_counter" | "bank_transfer";
+                        /** @description Bank transfer: the account it was sent to */
+                        accountId?: string;
+                        /** @description Bank transfer: the uploaded screenshot (POST /files) */
+                        fileId?: string;
+                        /** @description Bank transfer: its reference number */
+                        reference?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            number: string;
+                            branchId: string;
+                            /** @enum {string} */
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
+                            /** @enum {string} */
+                            method: "pickup" | "delivery" | "dinein";
+                            /** @enum {string} */
+                            status: "pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled";
+                            /** @enum {string} */
+                            paymentStatus: "unpaid" | "pending" | "paid" | "refunded" | "partially_refunded";
+                            /** @description Whole paisa */
+                            subtotal: number;
+                            /** @description Whole paisa */
+                            discount: number;
+                            /** @description Whole paisa */
+                            tax: number;
+                            /** @description Whole paisa */
+                            deliveryFee: number;
+                            /** @description Whole paisa */
+                            total: number;
+                            scheduledFor: string | null;
+                            createdAt: string;
+                            items: {
+                                name: string;
+                                quantity: number;
+                                /** @description Whole paisa */
+                                unitPrice: number;
+                                /** @description Whole paisa */
+                                lineTotal: number;
+                                options: string[];
+                                id: string;
+                            }[];
+                            note: string | null;
+                            /** @description Only for roles with customers.read */
+                            customer: {
+                                name: string | null;
+                                phone: string | null;
+                                address: string | null;
+                            } | null;
+                            /** @description Statuses this staff member may move the order to now */
+                            next: ("pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled")[];
+                            /** @description Still to be paid */
+                            due: number;
+                            /** @description To give back after the order became cheaper */
+                            overpaid: number;
+                            /** @description Received and not yet given back */
+                            refundable: number;
+                            paidBy: string[];
+                            staffDiscount: {
+                                /** @description Whole paisa */
+                                amount: number;
+                                /** @enum {string} */
+                                kind: "pct" | "amount";
+                                value: number;
+                                reason: string | null;
+                            } | null;
+                            edited: boolean;
+                            cancelReason: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/orders/{id}/refund": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refund all or part of a paid order
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.transition.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "Idempotency-Key": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        amount: number;
+                        reason: string;
+                        /** @description Where the money comes from; the account that was paid, if left out */
+                        accountId?: string;
+                        approval?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            id: string;
+                            number: string;
+                            branchId: string;
+                            /** @enum {string} */
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
+                            /** @enum {string} */
+                            method: "pickup" | "delivery" | "dinein";
+                            /** @enum {string} */
+                            status: "pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled";
+                            /** @enum {string} */
+                            paymentStatus: "unpaid" | "pending" | "paid" | "refunded" | "partially_refunded";
+                            /** @description Whole paisa */
+                            subtotal: number;
+                            /** @description Whole paisa */
+                            discount: number;
+                            /** @description Whole paisa */
+                            tax: number;
+                            /** @description Whole paisa */
+                            deliveryFee: number;
+                            /** @description Whole paisa */
+                            total: number;
+                            scheduledFor: string | null;
+                            createdAt: string;
+                            items: {
+                                name: string;
+                                quantity: number;
+                                /** @description Whole paisa */
+                                unitPrice: number;
+                                /** @description Whole paisa */
+                                lineTotal: number;
+                                options: string[];
+                                id: string;
+                            }[];
+                            note: string | null;
+                            /** @description Only for roles with customers.read */
+                            customer: {
+                                name: string | null;
+                                phone: string | null;
+                                address: string | null;
+                            } | null;
+                            /** @description Statuses this staff member may move the order to now */
+                            next: ("pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled")[];
+                            /** @description Still to be paid */
+                            due: number;
+                            /** @description To give back after the order became cheaper */
+                            overpaid: number;
+                            /** @description Received and not yet given back */
+                            refundable: number;
+                            paidBy: string[];
+                            staffDiscount: {
+                                /** @description Whole paisa */
+                                amount: number;
+                                /** @enum {string} */
+                                kind: "pct" | "amount";
+                                value: number;
+                                reason: string | null;
+                            } | null;
+                            edited: boolean;
+                            cancelReason: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/orders": {
         parameters: {
             query?: never;
@@ -7518,7 +11032,9 @@ export interface paths {
                                 number: string;
                                 branchId: string;
                                 /** @enum {string} */
-                                channel: "web" | "app" | "pos";
+                                channel: "web" | "app" | "pos" | "foodpanda";
+                                /** @description The order number on Foodpanda */
+                                sourceRef: string | null;
                                 /** @enum {string} */
                                 method: "pickup" | "delivery" | "dinein";
                                 /** @enum {string} */
@@ -7729,7 +11245,9 @@ export interface paths {
                             number: string;
                             branchId: string;
                             /** @enum {string} */
-                            channel: "web" | "app" | "pos";
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
                             /** @enum {string} */
                             method: "pickup" | "delivery" | "dinein";
                             /** @enum {string} */
@@ -7756,6 +11274,7 @@ export interface paths {
                                 /** @description Whole paisa */
                                 lineTotal: number;
                                 options: string[];
+                                id: string;
                             }[];
                             note: string | null;
                             /** @description Only for roles with customers.read */
@@ -7766,12 +11285,31 @@ export interface paths {
                             } | null;
                             /** @description Statuses this staff member may move the order to now */
                             next: ("pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled")[];
+                            /** @description Still to be paid */
+                            due: number;
+                            /** @description To give back after the order became cheaper */
+                            overpaid: number;
+                            /** @description Received and not yet given back */
+                            refundable: number;
+                            paidBy: string[];
+                            staffDiscount: {
+                                /** @description Whole paisa */
+                                amount: number;
+                                /** @enum {string} */
+                                kind: "pct" | "amount";
+                                value: number;
+                                reason: string | null;
+                            } | null;
+                            edited: boolean;
+                            cancelReason: string | null;
                         } | {
                             id: string;
                             number: string;
                             branchId: string;
                             /** @enum {string} */
-                            channel: "web" | "app" | "pos";
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
                             /** @enum {string} */
                             method: "pickup" | "delivery" | "dinein";
                             /** @enum {string} */
@@ -7856,8 +11394,17 @@ export interface paths {
                 content: {
                     "application/json": {
                         branchId: string;
-                        /** @enum {string} */
-                        method: "pickup" | "dinein";
+                        /**
+                         * @description Where the sale comes from
+                         * @default counter
+                         * @enum {string}
+                         */
+                        source?: "counter" | "foodpanda";
+                        /**
+                         * @description delivery is for Foodpanda orders only
+                         * @enum {string}
+                         */
+                        method: "pickup" | "dinein" | "delivery";
                         lines: ({
                             productId: string;
                             quantity: number;
@@ -7871,6 +11418,14 @@ export interface paths {
                         })[];
                         couponCode?: string;
                         rewardCode?: string;
+                        discount?: {
+                            /** @enum {string} */
+                            kind: "pct" | "amount";
+                            /** @description Percent, or paisa */
+                            value: number;
+                            /** @default  */
+                            reason?: string;
+                        };
                     };
                 };
             };
@@ -7906,6 +11461,9 @@ export interface paths {
                                 description: string;
                                 freeDelivery: boolean;
                             } | null;
+                            /** @description The part of the discount given by staff */
+                            staffDiscount: number;
+                            discountNeedsApproval: boolean;
                             reward: {
                                 title: string;
                                 discount: number;
@@ -7971,8 +11529,17 @@ export interface paths {
                 content: {
                     "application/json": {
                         branchId: string;
-                        /** @enum {string} */
-                        method: "pickup" | "dinein";
+                        /**
+                         * @description Where the sale comes from
+                         * @default counter
+                         * @enum {string}
+                         */
+                        source?: "counter" | "foodpanda";
+                        /**
+                         * @description delivery is for Foodpanda orders only
+                         * @enum {string}
+                         */
+                        method: "pickup" | "dinein" | "delivery";
                         lines: ({
                             productId: string;
                             quantity: number;
@@ -7984,8 +11551,28 @@ export interface paths {
                             picks: (string)[];
                             large?: boolean[];
                         })[];
-                        /** @enum {string} */
-                        payment: "cash" | "card_counter";
+                        /**
+                         * @description Left out for Foodpanda, which pays later
+                         * @enum {string}
+                         */
+                        payment?: "cash" | "card_counter" | "bank_transfer";
+                        /** @description Bank transfer: the account it was sent to */
+                        accountId?: string;
+                        /** @description Bank transfer: the uploaded screenshot (POST /files) */
+                        fileId?: string;
+                        /** @description Bank transfer: its reference number */
+                        reference?: string;
+                        discount?: {
+                            /** @enum {string} */
+                            kind: "pct" | "amount";
+                            /** @description Percent, or paisa */
+                            value: number;
+                            /** @default  */
+                            reason?: string;
+                        };
+                        approval?: string;
+                        /** @description The order number on Foodpanda */
+                        sourceRef?: string;
                         customerPhone?: string;
                         note?: string;
                         couponCode?: string;
@@ -8007,7 +11594,9 @@ export interface paths {
                             number: string;
                             branchId: string;
                             /** @enum {string} */
-                            channel: "web" | "app" | "pos";
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
                             /** @enum {string} */
                             method: "pickup" | "delivery" | "dinein";
                             /** @enum {string} */
@@ -8101,7 +11690,9 @@ export interface paths {
                             number: string;
                             branchId: string;
                             /** @enum {string} */
-                            channel: "web" | "app" | "pos";
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
                             /** @enum {string} */
                             method: "pickup" | "delivery" | "dinein";
                             /** @enum {string} */
@@ -8128,6 +11719,7 @@ export interface paths {
                                 /** @description Whole paisa */
                                 lineTotal: number;
                                 options: string[];
+                                id: string;
                             }[];
                             note: string | null;
                             /** @description Only for roles with customers.read */
@@ -8138,6 +11730,23 @@ export interface paths {
                             } | null;
                             /** @description Statuses this staff member may move the order to now */
                             next: ("pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled")[];
+                            /** @description Still to be paid */
+                            due: number;
+                            /** @description To give back after the order became cheaper */
+                            overpaid: number;
+                            /** @description Received and not yet given back */
+                            refundable: number;
+                            paidBy: string[];
+                            staffDiscount: {
+                                /** @description Whole paisa */
+                                amount: number;
+                                /** @enum {string} */
+                                kind: "pct" | "amount";
+                                value: number;
+                                reason: string | null;
+                            } | null;
+                            edited: boolean;
+                            cancelReason: string | null;
                         }[];
                     };
                 };
@@ -8212,7 +11821,9 @@ export interface paths {
                                 number: string;
                                 branchId: string;
                                 /** @enum {string} */
-                                channel: "web" | "app" | "pos";
+                                channel: "web" | "app" | "pos" | "foodpanda";
+                                /** @description The order number on Foodpanda */
+                                sourceRef: string | null;
                                 /** @enum {string} */
                                 method: "pickup" | "delivery" | "dinein";
                                 /** @enum {string} */
@@ -8239,6 +11850,7 @@ export interface paths {
                                     /** @description Whole paisa */
                                     lineTotal: number;
                                     options: string[];
+                                    id: string;
                                 }[];
                                 note: string | null;
                                 /** @description Only for roles with customers.read */
@@ -8249,6 +11861,23 @@ export interface paths {
                                 } | null;
                                 /** @description Statuses this staff member may move the order to now */
                                 next: ("pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled")[];
+                                /** @description Still to be paid */
+                                due: number;
+                                /** @description To give back after the order became cheaper */
+                                overpaid: number;
+                                /** @description Received and not yet given back */
+                                refundable: number;
+                                paidBy: string[];
+                                staffDiscount: {
+                                    /** @description Whole paisa */
+                                    amount: number;
+                                    /** @enum {string} */
+                                    kind: "pct" | "amount";
+                                    value: number;
+                                    reason: string | null;
+                                } | null;
+                                edited: boolean;
+                                cancelReason: string | null;
                             }[];
                             nextBefore: string | null;
                         };
@@ -8372,7 +12001,9 @@ export interface paths {
                     "application/json": {
                         /** @enum {string} */
                         to: "pending_confirmation" | "placed" | "accepted" | "preparing" | "ready" | "out_for_delivery" | "delivered" | "collected" | "cancelled";
+                        /** @description For a cancelled order: why */
                         note?: string;
+                        approval?: string;
                     };
                 };
             };
@@ -8388,7 +12019,9 @@ export interface paths {
                             number: string;
                             branchId: string;
                             /** @enum {string} */
-                            channel: "web" | "app" | "pos";
+                            channel: "web" | "app" | "pos" | "foodpanda";
+                            /** @description The order number on Foodpanda */
+                            sourceRef: string | null;
                             /** @enum {string} */
                             method: "pickup" | "delivery" | "dinein";
                             /** @enum {string} */
@@ -9370,9 +13003,10 @@ export interface paths {
                         priceCounter?: number | null;
                         priceWeb?: number | null;
                         priceApp?: number | null;
+                        priceFoodpanda?: number | null;
                         priceAppDineIn?: number | null;
-                        channels?: ("counter" | "web" | "app")[];
-                        methods?: ("pickup" | "delivery" | "dinein")[];
+                        /** @description Where and how it is sold; empty for nowhere */
+                        places?: ("counter:dinein" | "counter:pickup" | "web:pickup" | "web:delivery" | "app:dinein" | "app:pickup" | "app:delivery" | "foodpanda:pickup" | "foodpanda:delivery")[];
                         days?: number[];
                     };
                 };
@@ -9554,7 +13188,9 @@ export interface paths {
                                 priceWeb: number | null;
                                 /** @description Whole paisa */
                                 priceApp: number | null;
-                                channels: ("counter" | "web" | "app")[];
+                                /** @description Whole paisa */
+                                priceFoodpanda: number | null;
+                                places: ("counter:dinein" | "counter:pickup" | "web:pickup" | "web:delivery" | "app:dinein" | "app:pickup" | "app:delivery" | "foodpanda:pickup" | "foodpanda:delivery")[];
                                 active: boolean;
                                 sort: number;
                                 imageKey: string | null;
@@ -9595,10 +13231,11 @@ export interface paths {
                                 priceWeb: number | null;
                                 /** @description Whole paisa */
                                 priceApp: number | null;
-                                channels: ("counter" | "web" | "app")[];
+                                /** @description Whole paisa */
+                                priceFoodpanda: number | null;
+                                places: ("counter:dinein" | "counter:pickup" | "web:pickup" | "web:delivery" | "app:dinein" | "app:pickup" | "app:delivery" | "foodpanda:pickup" | "foodpanda:delivery")[];
                                 /** @description Whole paisa */
                                 priceAppDineIn: number | null;
-                                methods: ("pickup" | "delivery" | "dinein")[];
                                 days: number[];
                                 active: boolean;
                                 sort: number;
@@ -9765,7 +13402,9 @@ export interface paths {
                         priceCounter?: number | null;
                         priceWeb?: number | null;
                         priceApp?: number | null;
-                        channels?: ("counter" | "web" | "app")[];
+                        priceFoodpanda?: number | null;
+                        /** @description Where and how it is sold; empty for nowhere */
+                        places?: ("counter:dinein" | "counter:pickup" | "web:pickup" | "web:delivery" | "app:dinein" | "app:pickup" | "app:delivery" | "foodpanda:pickup" | "foodpanda:delivery")[];
                         name?: string;
                         description?: string;
                         basePrice?: number;
@@ -10422,9 +14061,10 @@ export interface paths {
                         priceCounter?: number | null;
                         priceWeb?: number | null;
                         priceApp?: number | null;
+                        priceFoodpanda?: number | null;
                         priceAppDineIn?: number | null;
-                        channels?: ("counter" | "web" | "app")[];
-                        methods?: ("pickup" | "delivery" | "dinein")[];
+                        /** @description Where and how it is sold; empty for nowhere */
+                        places?: ("counter:dinein" | "counter:pickup" | "web:pickup" | "web:delivery" | "app:dinein" | "app:pickup" | "app:delivery" | "foodpanda:pickup" | "foodpanda:delivery")[];
                         days?: number[];
                         name?: string;
                         description?: string;
@@ -19733,6 +23373,16 @@ export interface paths {
                                         maxDiscount: number | null;
                                         /** @description Menu categories it covers; the rest of the order is not discounted */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         fromDay: number;
                                         toDay: number;
@@ -19763,8 +23413,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -19783,8 +23443,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -19805,8 +23475,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -19827,8 +23507,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -19860,8 +23550,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -19878,8 +23578,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -19908,8 +23618,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -19928,8 +23648,18 @@ export interface paths {
                                                 kind: "pct" | "flat" | "free" | "ship";
                                                 /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                                 value: number;
-                                                /** @description Menu categories it covers; empty for the whole menu */
+                                                /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                                 categoryKeys: string[];
+                                                /**
+                                                 * @description Single items it also covers
+                                                 * @default []
+                                                 */
+                                                productIds: string[];
+                                                /**
+                                                 * @description Items it does not cover, even in a category it covers
+                                                 * @default []
+                                                 */
+                                                exceptIds: string[];
                                                 minSubtotal: number | null;
                                                 /** @enum {string} */
                                                 usableAt: "app" | "store" | "both";
@@ -19962,6 +23692,16 @@ export interface paths {
                                         maxDiscount: number | null;
                                         /** @description Menu categories it covers; the rest of the order is not discounted */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         fromDay: number;
                                         toDay: number;
@@ -19992,8 +23732,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -20012,8 +23762,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -20034,8 +23794,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -20056,8 +23826,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -20089,8 +23869,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -20107,8 +23897,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -20137,8 +23937,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -20157,8 +23967,18 @@ export interface paths {
                                                 kind: "pct" | "flat" | "free" | "ship";
                                                 /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                                 value: number;
-                                                /** @description Menu categories it covers; empty for the whole menu */
+                                                /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                                 categoryKeys: string[];
+                                                /**
+                                                 * @description Single items it also covers
+                                                 * @default []
+                                                 */
+                                                productIds: string[];
+                                                /**
+                                                 * @description Items it does not cover, even in a category it covers
+                                                 * @default []
+                                                 */
+                                                exceptIds: string[];
                                                 minSubtotal: number | null;
                                                 /** @enum {string} */
                                                 usableAt: "app" | "store" | "both";
@@ -20179,6 +23999,12 @@ export interface paths {
                             categories: {
                                 key: string;
                                 name: string;
+                            }[];
+                            products: {
+                                id: string;
+                                name: string;
+                                active: boolean;
+                                categoryKey: string;
                             }[];
                             last30: {
                                 vouchersGiven: number;
@@ -20244,6 +24070,16 @@ export interface paths {
                                 maxDiscount: number | null;
                                 /** @description Menu categories it covers; the rest of the order is not discounted */
                                 categoryKeys: string[];
+                                /**
+                                 * @description Single items it also covers
+                                 * @default []
+                                 */
+                                productIds?: string[];
+                                /**
+                                 * @description Items it does not cover, even in a category it covers
+                                 * @default []
+                                 */
+                                exceptIds?: string[];
                                 minSubtotal: number | null;
                                 fromDay: number;
                                 toDay: number;
@@ -20274,8 +24110,18 @@ export interface paths {
                                     kind: "pct" | "flat" | "free" | "ship";
                                     /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                     value: number;
-                                    /** @description Menu categories it covers; empty for the whole menu */
+                                    /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                     categoryKeys: string[];
+                                    /**
+                                     * @description Single items it also covers
+                                     * @default []
+                                     */
+                                    productIds?: string[];
+                                    /**
+                                     * @description Items it does not cover, even in a category it covers
+                                     * @default []
+                                     */
+                                    exceptIds?: string[];
                                     minSubtotal: number | null;
                                     /** @enum {string} */
                                     usableAt: "app" | "store" | "both";
@@ -20294,8 +24140,18 @@ export interface paths {
                                 kind: "pct" | "flat" | "free" | "ship";
                                 /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                 value: number;
-                                /** @description Menu categories it covers; empty for the whole menu */
+                                /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                 categoryKeys: string[];
+                                /**
+                                 * @description Single items it also covers
+                                 * @default []
+                                 */
+                                productIds?: string[];
+                                /**
+                                 * @description Items it does not cover, even in a category it covers
+                                 * @default []
+                                 */
+                                exceptIds?: string[];
                                 minSubtotal: number | null;
                                 /** @enum {string} */
                                 usableAt: "app" | "store" | "both";
@@ -20316,8 +24172,18 @@ export interface paths {
                                     kind: "pct" | "flat" | "free" | "ship";
                                     /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                     value: number;
-                                    /** @description Menu categories it covers; empty for the whole menu */
+                                    /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                     categoryKeys: string[];
+                                    /**
+                                     * @description Single items it also covers
+                                     * @default []
+                                     */
+                                    productIds?: string[];
+                                    /**
+                                     * @description Items it does not cover, even in a category it covers
+                                     * @default []
+                                     */
+                                    exceptIds?: string[];
                                     minSubtotal: number | null;
                                     /** @enum {string} */
                                     usableAt: "app" | "store" | "both";
@@ -20338,8 +24204,18 @@ export interface paths {
                                     kind: "pct" | "flat" | "free" | "ship";
                                     /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                     value: number;
-                                    /** @description Menu categories it covers; empty for the whole menu */
+                                    /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                     categoryKeys: string[];
+                                    /**
+                                     * @description Single items it also covers
+                                     * @default []
+                                     */
+                                    productIds?: string[];
+                                    /**
+                                     * @description Items it does not cover, even in a category it covers
+                                     * @default []
+                                     */
+                                    exceptIds?: string[];
                                     minSubtotal: number | null;
                                     /** @enum {string} */
                                     usableAt: "app" | "store" | "both";
@@ -20371,8 +24247,18 @@ export interface paths {
                                     kind: "pct" | "flat" | "free" | "ship";
                                     /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                     value: number;
-                                    /** @description Menu categories it covers; empty for the whole menu */
+                                    /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                     categoryKeys: string[];
+                                    /**
+                                     * @description Single items it also covers
+                                     * @default []
+                                     */
+                                    productIds?: string[];
+                                    /**
+                                     * @description Items it does not cover, even in a category it covers
+                                     * @default []
+                                     */
+                                    exceptIds?: string[];
                                     minSubtotal: number | null;
                                     /** @enum {string} */
                                     usableAt: "app" | "store" | "both";
@@ -20389,8 +24275,18 @@ export interface paths {
                                     kind: "pct" | "flat" | "free" | "ship";
                                     /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                     value: number;
-                                    /** @description Menu categories it covers; empty for the whole menu */
+                                    /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                     categoryKeys: string[];
+                                    /**
+                                     * @description Single items it also covers
+                                     * @default []
+                                     */
+                                    productIds?: string[];
+                                    /**
+                                     * @description Items it does not cover, even in a category it covers
+                                     * @default []
+                                     */
+                                    exceptIds?: string[];
                                     minSubtotal: number | null;
                                     /** @enum {string} */
                                     usableAt: "app" | "store" | "both";
@@ -20419,8 +24315,18 @@ export interface paths {
                                     kind: "pct" | "flat" | "free" | "ship";
                                     /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                     value: number;
-                                    /** @description Menu categories it covers; empty for the whole menu */
+                                    /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                     categoryKeys: string[];
+                                    /**
+                                     * @description Single items it also covers
+                                     * @default []
+                                     */
+                                    productIds?: string[];
+                                    /**
+                                     * @description Items it does not cover, even in a category it covers
+                                     * @default []
+                                     */
+                                    exceptIds?: string[];
                                     minSubtotal: number | null;
                                     /** @enum {string} */
                                     usableAt: "app" | "store" | "both";
@@ -20439,8 +24345,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds?: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds?: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -20482,6 +24398,16 @@ export interface paths {
                                     maxDiscount: number | null;
                                     /** @description Menu categories it covers; the rest of the order is not discounted */
                                     categoryKeys: string[];
+                                    /**
+                                     * @description Single items it also covers
+                                     * @default []
+                                     */
+                                    productIds: string[];
+                                    /**
+                                     * @description Items it does not cover, even in a category it covers
+                                     * @default []
+                                     */
+                                    exceptIds: string[];
                                     minSubtotal: number | null;
                                     fromDay: number;
                                     toDay: number;
@@ -20512,8 +24438,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -20532,8 +24468,18 @@ export interface paths {
                                     kind: "pct" | "flat" | "free" | "ship";
                                     /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                     value: number;
-                                    /** @description Menu categories it covers; empty for the whole menu */
+                                    /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                     categoryKeys: string[];
+                                    /**
+                                     * @description Single items it also covers
+                                     * @default []
+                                     */
+                                    productIds: string[];
+                                    /**
+                                     * @description Items it does not cover, even in a category it covers
+                                     * @default []
+                                     */
+                                    exceptIds: string[];
                                     minSubtotal: number | null;
                                     /** @enum {string} */
                                     usableAt: "app" | "store" | "both";
@@ -20554,8 +24500,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -20576,8 +24532,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -20609,8 +24575,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -20627,8 +24603,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -20657,8 +24643,18 @@ export interface paths {
                                         kind: "pct" | "flat" | "free" | "ship";
                                         /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                         value: number;
-                                        /** @description Menu categories it covers; empty for the whole menu */
+                                        /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                         categoryKeys: string[];
+                                        /**
+                                         * @description Single items it also covers
+                                         * @default []
+                                         */
+                                        productIds: string[];
+                                        /**
+                                         * @description Items it does not cover, even in a category it covers
+                                         * @default []
+                                         */
+                                        exceptIds: string[];
                                         minSubtotal: number | null;
                                         /** @enum {string} */
                                         usableAt: "app" | "store" | "both";
@@ -20677,8 +24673,18 @@ export interface paths {
                                             kind: "pct" | "flat" | "free" | "ship";
                                             /** @description Paisa for flat and free, percent for pct, 0 for ship */
                                             value: number;
-                                            /** @description Menu categories it covers; empty for the whole menu */
+                                            /** @description Menu categories it covers; empty (with no single items) for the whole menu */
                                             categoryKeys: string[];
+                                            /**
+                                             * @description Single items it also covers
+                                             * @default []
+                                             */
+                                            productIds: string[];
+                                            /**
+                                             * @description Items it does not cover, even in a category it covers
+                                             * @default []
+                                             */
+                                            exceptIds: string[];
                                             minSubtotal: number | null;
                                             /** @enum {string} */
                                             usableAt: "app" | "store" | "both";
@@ -21802,7 +25808,7 @@ export interface paths {
             requestBody: {
                 content: {
                     "application/json": {
-                        permissions: ("branches.read" | "branches.ops.update" | "menu.read" | "menu.manage" | "menu.availability.update" | "orders.read" | "orders.create.pos" | "orders.transition" | "orders.confirm_cod" | "orders.refund" | "orders.refund.over_limit" | "customers.read" | "beans.adjust" | "vouchers.issue" | "staff.read" | "staff.manage" | "roles.manage" | "devices.pair" | "devices.revoke" | "tables.manage" | "reservations.manage" | "dispatch.manage" | "reports.read" | "exports.create" | "integrations.manage" | "pagebuilder.manage" | "audit.read" | "branches.manage" | "customers.manage" | "inventory.read" | "inventory.manage" | "marketing.manage" | "settings.manage" | "attendance.manage" | "support.manage")[];
+                        permissions: ("branches.read" | "branches.ops.update" | "menu.read" | "menu.manage" | "menu.availability.update" | "orders.read" | "orders.create.pos" | "orders.transition" | "orders.confirm_cod" | "orders.refund" | "orders.refund.over_limit" | "customers.read" | "beans.adjust" | "vouchers.issue" | "staff.read" | "staff.manage" | "roles.manage" | "devices.pair" | "devices.revoke" | "tables.manage" | "reservations.manage" | "dispatch.manage" | "reports.read" | "exports.create" | "integrations.manage" | "pagebuilder.manage" | "audit.read" | "branches.manage" | "customers.manage" | "inventory.read" | "inventory.manage" | "marketing.manage" | "settings.manage" | "attendance.manage" | "support.manage" | "drawer.use" | "expenses.add" | "expenses.manage" | "accounts.manage" | "finance.read" | "orders.edit" | "orders.discount" | "orders.approve")[];
                     };
                 };
             };
@@ -21856,8 +25862,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Business details printed on counter receipts
-         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: orders.create.pos.
+         * Business details, headers and footers for receipts, invoices and reports
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer).
          */
         get: {
             parameters: {
@@ -21879,11 +25885,26 @@ export interface paths {
                         "application/json": {
                             brandName: string;
                             supportPhone: string;
+                            supportEmail: string;
                             ntn: string;
                             srbNumber: string;
                             footer: string;
                             branchName: string;
                             branchAddress: string;
+                            documents: {
+                                /** @description Under the name on A4 reports; line breaks are kept */
+                                reportHeader: string;
+                                reportFooter: string;
+                                invoiceHeader: string;
+                                invoiceFooter: string;
+                                receiptHeader: string;
+                                showLogo: boolean;
+                                /** @description When a business day starts; sales after midnight but before this count as the day before */
+                                dayStart: string;
+                                /** @description Cash can be taken at the counter only while a drawer shift is open */
+                                drawerRequired: boolean;
+                            };
+                            logoUrl: string | null;
                             emptyOrderImageUrl: string | null;
                         };
                     };
@@ -22031,6 +26052,297 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/settings/logo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Logo on reports and invoices (JPEG, PNG or WebP; re-encoded on the server)
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: settings.manage.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            /** @description At most 5 MB. */
+            requestBody: {
+                content: {
+                    "image/jpeg": string;
+                    "image/png": string;
+                    "image/webp": string;
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            imageUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        post?: never;
+        /**
+         * Go back to the Caffido logo
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: settings.manage.
+         */
+        delete: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            imageUrl: string | null;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/settings/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Whose code is needed for discounts, changes, cancellations and refunds
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: settings.manage. Needs an authenticator code from the last 5 minutes.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        discount?: "none" | "self" | "staff" | "manager";
+                        /** @enum {string} */
+                        edit?: "none" | "self" | "staff" | "manager";
+                        /**
+                         * @description Cancelling an order that was already accepted
+                         * @enum {string}
+                         */
+                        cancel?: "none" | "self" | "staff" | "manager";
+                        /** @enum {string} */
+                        refund?: "none" | "self" | "staff" | "manager";
+                        /** @description Discounts up to this percent need no code */
+                        discountFreePct?: number;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @enum {string} */
+                            discount: "none" | "self" | "staff" | "manager";
+                            /** @enum {string} */
+                            edit: "none" | "self" | "staff" | "manager";
+                            /**
+                             * @description Cancelling an order that was already accepted
+                             * @enum {string}
+                             */
+                            cancel: "none" | "self" | "staff" | "manager";
+                            /** @enum {string} */
+                            refund: "none" | "self" | "staff" | "manager";
+                            /** @description Discounts up to this percent need no code */
+                            discountFreePct: number;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
+    "/admin/settings/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Headers and footers, start of the business day, cash drawer rule
+         * @description Needs a staff session: the dashboard cookie (changes also need X-CSRF-Token) or a team member signed in to the app (Bearer). Permission: settings.manage.
+         */
+        patch: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @description Under the name on A4 reports; line breaks are kept */
+                        reportHeader?: string;
+                        reportFooter?: string;
+                        invoiceHeader?: string;
+                        invoiceFooter?: string;
+                        receiptHeader?: string;
+                        showLogo?: boolean;
+                        /** @description When a business day starts; sales after midnight but before this count as the day before */
+                        dayStart?: string;
+                        /** @description Cash can be taken at the counter only while a drawer shift is open */
+                        drawerRequired?: boolean;
+                    };
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            /** @description Under the name on A4 reports; line breaks are kept */
+                            reportHeader: string;
+                            reportFooter: string;
+                            invoiceHeader: string;
+                            invoiceFooter: string;
+                            receiptHeader: string;
+                            showLogo: boolean;
+                            /** @description When a business day starts; sales after midnight but before this count as the day before */
+                            dayStart: string;
+                            /** @description Cash can be taken at the counter only while a drawer shift is open */
+                            drawerRequired: boolean;
+                        };
+                    };
+                };
+                /** @description Error */
+                default: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            error: {
+                                code: string;
+                                message: string;
+                                requestId: string;
+                                fields?: {
+                                    path: string;
+                                    message: string;
+                                }[];
+                                details?: unknown;
+                            };
+                        };
+                    };
+                };
+            };
+        };
+        trace?: never;
+    };
     "/admin/settings": {
         parameters: {
             query?: never;
@@ -22089,6 +26401,35 @@ export interface paths {
                                 codConfirmFirstOrder: boolean;
                                 attendanceGraceMin: number;
                             };
+                            documents: {
+                                /** @description Under the name on A4 reports; line breaks are kept */
+                                reportHeader: string;
+                                reportFooter: string;
+                                invoiceHeader: string;
+                                invoiceFooter: string;
+                                receiptHeader: string;
+                                showLogo: boolean;
+                                /** @description When a business day starts; sales after midnight but before this count as the day before */
+                                dayStart: string;
+                                /** @description Cash can be taken at the counter only while a drawer shift is open */
+                                drawerRequired: boolean;
+                            };
+                            approvals: {
+                                /** @enum {string} */
+                                discount: "none" | "self" | "staff" | "manager";
+                                /** @enum {string} */
+                                edit: "none" | "self" | "staff" | "manager";
+                                /**
+                                 * @description Cancelling an order that was already accepted
+                                 * @enum {string}
+                                 */
+                                cancel: "none" | "self" | "staff" | "manager";
+                                /** @enum {string} */
+                                refund: "none" | "self" | "staff" | "manager";
+                                /** @description Discounts up to this percent need no code */
+                                discountFreePct: number;
+                            };
+                            logoUrl: string | null;
                             emptyOrderImageUrl: string | null;
                             automations: {
                                 key: string;

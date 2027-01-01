@@ -1,19 +1,21 @@
-import { keepPreviousData, useMutation, useQuery } from '@tanstack/react-query';
-import { Armchair, Banknote, Check, CreditCard, Minus, PauseCircle, Percent, Plus, Printer, Search, ShoppingBag, Tag, Trash2, X } from 'lucide-react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Armchair, Bike, Check, Minus, PauseCircle, Percent, Plus, Printer, Search, ShoppingBag, Tag, Trash2, Wallet, X } from 'lucide-react';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Link } from '@tanstack/react-router';
 import { CustomerBox, findCustomers, type Tagged } from '@/components/pos/CustomerBox';
 import { Scanner } from '@/components/pos/Scanner';
-import { ProductThumb } from '@/components/ProductThumb';
+import { useApproval } from '@/components/Approval';
+import { type Discount, discountBody, DiscountPick } from '@/components/money/DiscountPick';
+import { CASH, type Payment, paymentBody, PaymentPick, paymentReady } from '@/components/money/PaymentPick';
+import { type Deal, DealPhoto, DealPicker, OptionPicker, Photo, type Product } from '@/components/pos/MenuPick';
 import { Button, ErrorNote, Field, Modal } from '@/components/ui';
-import { api, API_URL, ApiFailure, idem, ok, type PosOrder, type PublicMenu } from '@/lib/api';
+import { api, API_URL, ApiFailure, idem, ok, type PosOrder } from '@/lib/api';
+import { loadDrawer, placeName } from '@/lib/money';
 import { usePhoneScans } from '@/lib/live';
-import { photoFor } from '@/lib/images';
 import { rs, toPaisa, when } from '@/lib/format';
+import { photoFor } from '@/lib/images';
 import { useSession } from '@/lib/session';
 
-type Category = PublicMenu['categories'][number];
-type Product = Category['products'][number];
-type Deal = PublicMenu['deals'][number];
 type Line =
   | { key: string; kind: 'product'; productId: string; optionIds: string[]; quantity: number; name: string; detail: string }
   | { key: string; kind: 'deal'; dealId: string; picks: string[]; large?: boolean[]; quantity: number; name: string; detail: string };
@@ -21,7 +23,14 @@ type Line =
 type NewLine = Line extends infer L ? (L extends Line ? Omit<L, 'key' | 'quantity'> : never) : never;
 /** The order just placed, who it's for, and the Beans it earns. */
 type Placed = { order: PosOrder; name: string | null; beans: number };
-type Method = 'pickup' | 'dinein';
+const DRAWER: string = '/drawer';
+type Method = 'pickup' | 'dinein' | 'delivery';
+/** Where the sale comes from. Foodpanda orders are typed in here, at Foodpanda's prices, and paid by Foodpanda later. */
+type Source = 'counter' | 'foodpanda';
+const WAYS = {
+  counter: [['dinein', 'Dine-in', Armchair], ['pickup', 'Takeaway', ShoppingBag]],
+  foodpanda: [['delivery', 'Delivery', Bike], ['pickup', 'Pickup', ShoppingBag]],
+} as const;
 
 /** What was typed in the code box: a coupon, or the code on a customer's reward in the app. */
 type Code = { code: string; reward: boolean };
@@ -30,7 +39,7 @@ const codeBody = (c: Code | null) => (!c ? {} : c.reward ? { rewardCode: c.code 
 const codeError = (e: ApiFailure) => /^(coupon|voucher)_/.test(e.code);
 
 /** Orders put on hold at this counter (this device only), e.g. a table still deciding. */
-type Held = { id: string; at: string; label: string; lines: Line[]; method: Method; phone?: string; customer?: Tagged | null };
+type Held = { id: string; at: string; label: string; lines: Line[]; method: Method; phone?: string; customer?: Tagged | null; source?: Source; sourceRef?: string; discount?: Discount | null };
 const heldKey = (branchId: string) => `caffido-pos-held:${branchId}`;
 const readHeld = (branchId: string): Held[] => {
   try {
@@ -48,32 +57,27 @@ const writeHeld = (branchId: string, list: Held[]) => {
   }
 };
 
-/** A tint for each picture, matched to what's in the cup. Mixed with the theme in CSS, so it works in dark mode too. */
-const TINTS: [RegExp, string][] = [
-  [/mango|honey|pina|lemon|peach|passion|pancake/, 'honey'],
-  [/matcha/, 'matcha'],
-  [/straw|berry|cherry/, 'berry'],
-  [/blue|vanilla-?ice|ice-cream/, 'sky'],
-  [/choc|mocha|brownie|oreo|cookie|kitkat|cadbury/, 'cocoa'],
-  [/wrap|pita|bagel|sandwich|club/, 'sage'],
-  [/lotus|caramel|croissant|biscoff|frappe/, 'caramel'],
-];
-const tintOf = (slug: string, category: string) => TINTS.find(([r]) => r.test(slug))?.[1] ?? TINTS.find(([r]) => r.test(category))?.[1] ?? 'latte';
-
 export function PosPage() {
-  const { branchId } = useSession();
+  const { branchId, can } = useSession();
+  const [source, setSource] = useState<Source>('counter');
+  const [sourceRef, setSourceRef] = useState('');
+  const [discount, setDiscount] = useState<Discount | null>(null);
+  const approval = useApproval(branchId);
+  const panda = source === 'foodpanda';
   const menu = useQuery({
-    queryKey: ['public-menu', branchId],
+    queryKey: ['pos-menu', branchId, source],
     enabled: !!branchId,
     refetchInterval: 5 * 60_000,
-    queryFn: async () => ok(await api.GET('/menu', { params: { query: { branchId, channel: 'counter' } } })),
+    placeholderData: keepPreviousData,
+    queryFn: async () => ok(await api.GET('/pos/menu', { params: { query: { branchId, source } } })),
   });
+  const drawer = useQuery({ queryKey: ['drawer', branchId], enabled: !!branchId && can('drawer.use'), refetchInterval: 60_000, queryFn: () => loadDrawer(branchId) });
   const counter = useQuery({ queryKey: ['receipt-info', branchId], enabled: !!branchId, queryFn: async () => ok(await api.GET('/branches/{id}/receipt-info', { params: { path: { id: branchId } } })) });
   const [cat, setCat] = useState<string | null>(null);
   const [q, setQ] = useState('');
   const [lines, setLines] = useState<Line[]>([]);
   const [method, setMethod] = useState<Method>('dinein');
-  const [payment, setPayment] = useState<'cash' | 'card_counter'>('cash');
+  const [payment, setPayment] = useState<Payment>(CASH);
   const [customer, setCustomer] = useState<Tagged | null>(null);
   const [scanning, setScanning] = useState(false);
   const [couponInput, setCouponInput] = useState('');
@@ -86,6 +90,7 @@ export function PosPage() {
   const [receipt, setReceipt] = useState<Placed | null>(null);
   const [showReceipt, setShowReceipt] = useState(false);
   const key = useRef(idem());
+  const qc = useQueryClient();
   const find = useRef<HTMLInputElement>(null);
 
   const cats = useMemo(() => (menu.data?.categories ?? []).filter((c) => c.products.length), [menu.data]);
@@ -109,11 +114,11 @@ export function PosPage() {
     [lines],
   );
   const quote = useQuery({
-    queryKey: ['pos-quote', branchId, method, apiLines, coupon],
+    queryKey: ['pos-quote', branchId, source, method, apiLines, coupon, discount],
     enabled: apiLines.length > 0,
     retry: false,
     placeholderData: keepPreviousData, // Totals stay on screen while the next price arrives.
-    queryFn: async () => ok(await api.POST('/pos/quote', { body: { branchId, method, lines: apiLines, ...codeBody(coupon) } })),
+    queryFn: async () => ok(await api.POST('/pos/quote', { body: { branchId, source, method, lines: apiLines, ...codeBody(coupon), ...(discount ? { discount: discountBody(discount) } : {}) } })),
   });
   const priced = lines.length > 0 && quote.data && !quote.isPlaceholderData ? quote.data : null;
   // Checks a code against the cart before using it; a code that stops applying (cart changed) shows why.
@@ -158,7 +163,7 @@ export function PosPage() {
   const couponProblem = coupon && quote.error instanceof ApiFailure && codeError(quote.error) ? quote.error.message : null;
   useEffect(() => {
     key.current = idem();
-  }, [apiLines, method, payment, customer, coupon]);
+  }, [apiLines, source, sourceRef, method, payment, customer, coupon, discount]);
   // "/" jumps to search, as on many tills.
   useEffect(() => {
     const press = (e: KeyboardEvent) => {
@@ -176,39 +181,53 @@ export function PosPage() {
     setLines((cur) => (cur.some((x) => x.key === k) ? cur.map((x) => (x.key === k ? { ...x, quantity: Math.min(50, x.quantity + 1) } : x)) : [...cur, { ...l, key: k, quantity: 1 } as Line]));
   };
   const setQty = (k: string, n: number) => setLines((cur) => (n <= 0 ? cur.filter((x) => x.key !== k) : cur.map((x) => (x.key === k ? { ...x, quantity: Math.min(50, n) } : x))));
-  const clear = () => { setLines([]); setCustomer(null); setCoupon(null); setCouponInput(''); setCouponError(null); };
+  const clear = () => { setLines([]); setCustomer(null); setCoupon(null); setCouponInput(''); setCouponError(null); setDiscount(null); setSourceRef(''); setPayment(CASH); };
 
   const place = useMutation({
-    mutationFn: async () =>
-      ok(
+    mutationFn: async () => {
+      // The code window comes first, so a cancelled approval places nothing.
+      const token = quote.data?.discountNeedsApproval ? await approval.ask(['discount']) : undefined;
+      if (token === null) return null;
+      return ok(
         await api.POST('/pos/orders', {
           params: { header: { 'Idempotency-Key': key.current } },
-          body: { branchId, method, payment, lines: apiLines, ...(!customer ? {} : customer.id === null ? { customerPhone: customer.phone } : { customerId: customer.id }), ...codeBody(coupon) },
+          body: { branchId, source, method, lines: apiLines, ...(panda ? (sourceRef.trim() ? { sourceRef: sourceRef.trim() } : {}) : paymentBody(payment)), ...(discount ? { discount: discountBody(discount) } : {}), ...(token ? { approval: token } : {}), ...(!customer ? {} : customer.id === null ? { customerPhone: customer.phone } : { customerId: customer.id }), ...codeBody(coupon) },
         }),
-      ),
-    onSuccess: (order) => { setReceipt({ order, name: customer?.id ? customer.c.name : (quote.data?.reward?.customerName ?? null), beans: quote.data?.beansToEarn ?? 0 }); setAsking(null); clear(); key.current = idem(); },
+      );
+    },
+    onSuccess: (order) => { if (!order) return; void qc.invalidateQueries({ queryKey: ['drawer', branchId] }); setReceipt({ order, name: customer?.id ? customer.c.name : (quote.data?.reward?.customerName ?? null), beans: panda ? 0 : (quote.data?.beansToEarn ?? 0) }); setAsking(null); clear(); if (panda) pickSource('counter'); key.current = idem(); },
   });
-  const charge = () => (payment === 'cash' && (quote.data?.total ?? 0) > 0 ? setAsking('cash') : place.mutate());
+  const charge = () => (!panda && payment.method === 'cash' && (quote.data?.total ?? 0) > 0 ? setAsking('cash') : place.mutate());
 
   const saveHeld = (list: Held[]) => { setHeld(list); writeHeld(branchId, list); };
   const hold = (label: string) => {
-    saveHeld([{ id: crypto.randomUUID(), at: new Date().toISOString(), label: label.trim() || `Order ${held.length + 1}`, lines, method, customer }, ...held]);
+    saveHeld([{ id: crypto.randomUUID(), at: new Date().toISOString(), label: label.trim() || `Order ${held.length + 1}`, lines, method, customer, source, sourceRef, discount }, ...held]);
     clear();
     setAsking(null);
   };
   const resume = (h: Held) => {
     // The order on screen is not lost: it takes the held one's place.
     const rest = held.filter((x) => x.id !== h.id);
-    saveHeld(lines.length ? [{ id: crypto.randomUUID(), at: new Date().toISOString(), label: `Order ${rest.length + 1}`, lines, method, customer }, ...rest] : rest);
+    saveHeld(lines.length ? [{ id: crypto.randomUUID(), at: new Date().toISOString(), label: `Order ${rest.length + 1}`, lines, method, customer, source, sourceRef, discount }, ...rest] : rest);
     setLines(h.lines);
+    setSource(h.source ?? 'counter');
+    setSourceRef(h.sourceRef ?? '');
+    setDiscount(h.discount ?? null);
     setMethod(h.method);
     setCustomer(h.customer ?? (h.phone ? { id: null, phone: h.phone, c: null } : null));
     setCoupon(null);
     setAsking(null);
   };
 
+  const pickSource = (s: Source) => {
+    setSource(s);
+    setMethod(WAYS[s][0][0]);
+    if (s === 'foodpanda') { setCustomer(null); setCoupon(null); setCouponInput(''); setAddingLater(false); }
+  };
+  /** Sold out, or not sold for this way of ordering. */
+  const offFor = (p: Product) => (!p.available ? 'Sold out' : !p.methods.includes(method) ? `Not for ${WAYS[source].find(([k]) => k === method)?.[1].toLowerCase() ?? method}` : null);
   const tap = (p: Product) => {
-    if (!p.available) return;
+    if (offFor(p)) return;
     if (p.optionGroups.some((g) => g.options.length > 0)) setPicking(p);
     else add({ kind: 'product', productId: p.id, optionIds: [], name: p.name, detail: '' });
   };
@@ -225,17 +244,21 @@ export function PosPage() {
             <button type="button" disabled={!lines.length} onClick={clear} title="Clear" aria-label="Clear the order" className="grid size-9 place-items-center rounded-full bg-white/15 transition hover:bg-white/25 disabled:opacity-35"><Trash2 size={16} /></button>
           </div>
         </div>
+        <div className="mb-2 grid grid-cols-2 gap-1 text-xs" role="radiogroup" aria-label="Where the sale comes from">
+          {([['counter', 'Counter'], ['foodpanda', 'Foodpanda']] as const).map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={source === k} onClick={() => source !== k && pickSource(k)} className={`h-9 rounded-xl font-semibold transition ${source === k ? (k === 'foodpanda' ? 'bg-[#d70f64] text-white' : 'bg-white/25 text-white') : 'text-white/70 hover:bg-white/10 hover:text-white'}`}>{l}</button>)}
+        </div>
         <div className="grid grid-cols-2 gap-1 rounded-2xl bg-black/25 p-1" role="radiogroup" aria-label="Order type">
-          {([['dinein', 'Dine-in', Armchair], ['pickup', 'Takeaway', ShoppingBag]] as const).map(([k, l, Icon]) => (
+          {WAYS[source].map(([k, l, Icon]) => (
             <button key={k} type="button" role="radio" aria-checked={method === k} onClick={() => setMethod(k)} className={`flex h-11 items-center justify-center gap-2 rounded-xl text-sm font-semibold transition ${method === k ? 'bg-[#fbf3e6] text-[#3b2115] shadow' : 'text-white/75 hover:text-white'}`}><Icon size={17} /> {l}</button>
           ))}
         </div>
-        <div className="mt-3">
+        {panda && <input className="mt-3 h-11 w-full rounded-xl bg-white/15 px-4 text-sm font-semibold text-white placeholder:font-normal placeholder:text-white/60 focus:outline-none focus:ring-2 focus:ring-white/60" placeholder="Foodpanda order number" maxLength={40} value={sourceRef} onChange={(e) => setSourceRef(e.target.value)} aria-label="Foodpanda order number" />}
+        {!panda && <div className="mt-3">
           {addingLater && receipt && <p className="mb-2 text-xs font-semibold">Customer for {receipt.order.number}</p>}
           <CustomerBox dark branchId={branchId} value={customer} onChange={choose} onScan={() => setScanning(true)} onCode={onCode} />
           {coupon && !lines.length && <p className="mt-2 flex items-center gap-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold"><Tag size={14} /><span className="flex-1">Reward {coupon.code} is ready. Add the items.</span><button type="button" aria-label="Remove the reward" onClick={() => setCoupon(null)}><X size={14} /></button></p>}
           {scanError && <p role="alert" className="mt-2 rounded-xl bg-white/15 px-3 py-2 text-xs font-semibold">{scanError}</p>}
-        </div>
+        </div>}
       </div>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4">
@@ -287,7 +310,8 @@ export function PosPage() {
       {lines.length > 0 && (
         <div className="border-t border-line bg-panel p-4">
           <div className="grid gap-2">
-            {coupon ? (
+            {can('orders.discount') && <DiscountPick value={discount} onChange={setDiscount} amount={quote.data?.staffDiscount} />}
+            {panda ? null : coupon ? (
               <button type="button" onClick={() => { setCoupon(null); setCouponInput(''); }} className="flex h-10 items-center gap-2 rounded-xl bg-ok/15 px-3 text-sm font-semibold text-ok"><Tag size={15} /><span className="flex-1 truncate text-left font-mono">{coupon.code}</span><X size={15} aria-label="Remove code" /></button>
             ) : (
               <form className="relative" onSubmit={(e) => { e.preventDefault(); const c = couponInput.replace(/\s+/g, '').toUpperCase(); if (c) onCode(c); }}>
@@ -301,19 +325,16 @@ export function PosPage() {
           {quote.data && (
             <dl className={`mt-3 space-y-1 text-sm tabular-nums transition-opacity ${priced ? '' : 'opacity-50'}`}>
               <div className="flex justify-between"><dt className="text-mute">Subtotal</dt><dd>{rs(quote.data.subtotal)}</dd></div>
-              {quote.data.discount > 0 && <div className="flex justify-between font-semibold text-ok"><dt className="truncate pr-3">{quote.data.reward?.title ?? quote.data.coupon?.code ?? 'Discount'}</dt><dd>−{rs(quote.data.discount)}</dd></div>}
+              {quote.data.discount - quote.data.staffDiscount > 0 && <div className="flex justify-between font-semibold text-ok"><dt className="truncate pr-3">{quote.data.reward?.title ?? quote.data.coupon?.code ?? 'Discount'}</dt><dd>−{rs(quote.data.discount - quote.data.staffDiscount)}</dd></div>}
+              {quote.data.staffDiscount > 0 && <div className="flex justify-between font-semibold text-ok"><dt className="truncate pr-3">Discount{discount?.kind === 'pct' ? ` ${discount.value}%` : ''}</dt><dd>−{rs(quote.data.staffDiscount)}</dd></div>}
               <div className="flex justify-between"><dt className="text-mute">Sales tax</dt><dd>{rs(quote.data.tax)}</dd></div>
-              {quote.data.beansToEarn > 0 && <div className={`flex justify-between ${owner ? 'font-semibold text-caramel' : 'text-mute'}`}><dt className="truncate pr-3">{owner ? `Beans for ${owner}` : 'Add the customer to give Beans'}</dt><dd>+{quote.data.beansToEarn}</dd></div>}
+              {!panda && quote.data.beansToEarn > 0 && <div className={`flex justify-between ${owner ? 'font-semibold text-caramel' : 'text-mute'}`}><dt className="truncate pr-3">{owner ? `Beans for ${owner}` : 'Add the customer to give Beans'}</dt><dd>+{quote.data.beansToEarn}</dd></div>}
               <div className="flex items-baseline justify-between pt-1"><dt className="font-semibold">Total</dt><dd className="serif text-[28px] leading-none">{rs(quote.data.total)}</dd></div>
             </dl>
           )}
-          <div className="mt-4 grid grid-cols-2 gap-2" role="radiogroup" aria-label="Payment">
-            {([['cash', 'Cash', Banknote], ['card_counter', 'Card', CreditCard]] as const).map(([k, l, Icon]) => (
-              <button key={k} type="button" role="radio" aria-checked={payment === k} onClick={() => setPayment(k)} className={`flex h-12 items-center justify-center gap-2 rounded-2xl border-2 text-sm font-semibold transition ${payment === k ? 'border-acc bg-acc/10 text-acc' : 'border-line text-mute hover:text-ink'}`}><Icon size={18} /> {l}</button>
-            ))}
-          </div>
-          <button type="button" disabled={!priced || !!mismatch || place.isPending} onClick={charge} className="pos-charge mt-3 flex h-15 w-full items-center justify-between rounded-2xl px-6 text-lg font-bold transition disabled:opacity-60">
-            <span>{place.isPending ? 'Placing…' : 'Charge'}</span><span className="tabular-nums">{quote.data ? rs(quote.data.total) : ''}</span>
+          <div className="mt-4">{panda ? <p className="rounded-2xl bg-sunk p-3 text-center text-xs text-mute">Paid by Foodpanda. It’s added to the Foodpanda account.</p> : <PaymentPick branchId={branchId} value={payment} onChange={setPayment} />}</div>
+          <button type="button" disabled={!priced || !!mismatch || place.isPending || (!panda && !paymentReady(payment))} onClick={charge} className="pos-charge mt-3 flex h-15 w-full items-center justify-between rounded-2xl px-6 text-lg font-bold transition disabled:opacity-60">
+            <span>{place.isPending ? 'Placing…' : panda ? 'Send to kitchen' : 'Charge'}</span><span className="tabular-nums">{quote.data ? rs(quote.data.total) : ''}</span>
           </button>
         </div>
       )}
@@ -325,6 +346,7 @@ export function PosPage() {
       <div className="min-w-0 max-lg:pb-24">
         <div className="mb-5 flex flex-wrap items-center gap-4">
           <h1 className="serif text-[30px] leading-tight">Point of sale</h1>
+          {drawer.data && <Link to={DRAWER} className={`flex h-9 items-center gap-2 rounded-full border px-4 text-xs font-semibold ${drawer.data.open ? 'border-line text-mute hover:text-ink' : 'border-warn bg-warn/15'}`}><Wallet size={15} /> {drawer.data.open ? `Cash shift ${drawer.data.open.number} open` : 'Cash drawer closed. Start the shift'}</Link>}
           <label className="relative ml-auto w-full sm:w-80">
             <Search size={18} className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-mute" />
             <input ref={find} className="input !h-12 !rounded-full !pl-11 !pr-11" placeholder="Search the menu" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape') setQ(''); if (e.key === 'Enter' && items[0] && term) tap(items[0].p); }} aria-label="Search the menu" />
@@ -349,8 +371,8 @@ export function PosPage() {
         )}
         <div key={term ? 'search' : (cat ?? 'first')} className="pos-grid grid grid-cols-[repeat(auto-fill,minmax(148px,1fr))] gap-4 xl:grid-cols-[repeat(auto-fill,minmax(190px,1fr))]">
           {onDeals
-            ? deals.map((d) => <Card key={d.id} name={d.name} price={rs(d.price)} note={d.window ? `${d.window.start} – ${d.window.end}` : undefined} off={!d.availableNow} offLabel="Not now" count={counts.get(d.id) ?? 0} onClick={() => setDealPick(d)} photo={<DealPhoto d={d} byId={byId} className="size-full" />} />)
-            : items.map(({ p, c }) => <Card key={p.id} name={p.name} price={rs(p.basePrice)} off={!p.available} offLabel="Sold out" count={counts.get(p.id) ?? 0} onClick={() => tap(p)} photo={<Photo slug={p.slug} imageKey={p.imageKey} imageUrl={p.imageUrl} category={c.key} name={p.name} className="size-full" />} />)}
+            ? deals.map((d) => <Card key={d.id} name={d.name} price={rs(d.price)} note={d.window ? `${d.window.start} – ${d.window.end}` : undefined} off={!d.availableNow || !d.methods.includes(method)} offLabel={d.availableNow ? 'Other order types only' : 'Not now'} count={counts.get(d.id) ?? 0} onClick={() => setDealPick(d)} photo={<DealPhoto d={d} byId={byId} className="size-full" />} />)
+            : items.map(({ p, c }) => <Card key={p.id} name={p.name} price={rs(p.basePrice)} off={offFor(p) !== null} offLabel={offFor(p) ?? ''} count={counts.get(p.id) ?? 0} onClick={() => tap(p)} photo={<Photo slug={p.slug} imageKey={p.imageKey} imageUrl={p.imageUrl} category={c.key} name={p.name} className="size-full" />} />)}
         </div>
         {term && items.length === 0 && <p className="py-16 text-center text-sm text-mute">Nothing on the menu matches “{q.trim()}”.</p>}
       </div>
@@ -360,6 +382,7 @@ export function PosPage() {
       <button type="button" onClick={() => setAsking('cart')} className="pos-charge fixed inset-x-4 bottom-4 z-20 flex h-15 items-center justify-between rounded-2xl px-6 font-bold shadow-xl lg:hidden"><span>{count ? `${count} item${count === 1 ? '' : 's'}` : receipt ? `${receipt.order.number} sent` : 'New order'}</span><span>{count && quote.data ? rs(quote.data.total) : 'View order'}</span></button>
       {asking === 'cart' && <Modal open onClose={() => setAsking(null)} title="Order" width="max-w-md"><div className="-mx-2 flex h-[70dvh] flex-col overflow-hidden rounded-[22px] border border-line">{cart}</div></Modal>}
 
+      {approval.dialog}
       {asking === 'hold' && <HoldDialog onClose={() => setAsking(null)} onHold={hold} />}
       {asking === 'held' && (
         <Modal open onClose={() => setAsking(null)} title="Orders on hold" width="max-w-md">
@@ -386,29 +409,6 @@ export function PosPage() {
 }
 
 // ---------------------------------------------------------------- pictures and cards
-
-function Photo({ slug, imageKey, imageUrl, category, name, className }: { slug: string; imageKey: string | null; imageUrl: string | null; category: string; name: string; className: string }) {
-  if (imageUrl) return <img src={`${API_URL}${imageUrl}`} alt={name} loading="lazy" className={`shrink-0 object-cover ${className}`} />;
-  const src = photoFor(slug, imageKey);
-  return (
-    <span className={`pos-tile tint-${tintOf(slug, category)} grid shrink-0 place-items-center overflow-hidden ${className}`}>
-      {src ? <img src={src} alt={name} loading="lazy" className="pos-photo size-full object-contain p-[7%]" /> : <ProductThumb slug="" imageKey={null} imageUrl={null} categoryKey={category} name={name} className="pos-icon size-full !bg-transparent" />}
-    </span>
-  );
-}
-
-type Index = Map<string, { p: Product; c: Category }>;
-/** The deal's own photo, or its first two items side by side. */
-function DealPhoto({ d, byId, className }: { d: Deal; byId: Index; className: string }) {
-  if (d.imageUrl) return <img src={`${API_URL}${d.imageUrl}`} alt={d.name} loading="lazy" className={`shrink-0 object-cover ${className}`} />;
-  const faces = d.slots.flatMap((s) => { const hits = s.products.map((x) => byId.get(x.id)).filter((h) => h !== undefined); const hit = hits.find((h) => h.p.imageUrl) ?? hits[0]; return hit ? [hit] : []; }).slice(0, 2);
-  return (
-    <span className={`flex shrink-0 overflow-hidden ${className}`}>
-      {faces.map(({ p, c }, i) => <Photo key={i} slug={p.slug} imageKey={p.imageKey} imageUrl={p.imageUrl} category={c.key} name={i ? '' : d.name} className="h-full min-w-0 flex-1" />)}
-      {faces.length === 0 && <span className="pos-tile tint-caramel grid size-full place-items-center"><Percent /></span>}
-    </span>
-  );
-}
 
 function Rail({ on, label, onClick, children }: { on: boolean; label: string; onClick: () => void; children: ReactNode }) {
   return (
@@ -444,7 +444,7 @@ function HoldDialog({ onClose, onHold }: { onClose: () => void; onHold: (label: 
   return (
     <Modal open onClose={onClose} title="Hold this order" width="max-w-sm">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); onHold(label); }}>
-        <Field label="Name or table (optional)"><input autoFocus className="input" maxLength={30} placeholder="Table 4" value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
+        <Field label="Name or table (optional)"><input autoFocus data-focus className="input" maxLength={30} placeholder="Table 4" value={label} onChange={(e) => setLabel(e.target.value)} /></Field>
         <div className="flex justify-end gap-2"><Button tone="ghost" onClick={onClose}>Cancel</Button><Button type="submit">Hold</Button></div>
       </form>
     </Modal>
@@ -465,7 +465,7 @@ function CashDialog({ total, busy, error, onClose, onDone }: { total: number; bu
         <div className="flex flex-wrap gap-2">
           {quick.map((n) => <button key={n} type="button" aria-pressed={given === n} onClick={() => setText(n === total ? '' : String(n / 100))} className={`h-12 rounded-2xl border-2 px-4 font-semibold tabular-nums transition ${given === n ? 'border-acc bg-acc/10 text-acc' : 'border-line hover:border-warn'}`}>{n === total ? 'Exact' : rs(n)}</button>)}
         </div>
-        <input autoFocus className="input mt-3 !h-12 text-lg tabular-nums" inputMode="decimal" placeholder="Other amount" maxLength={9} value={text} onChange={(e) => setText(e.target.value)} aria-label="Amount given" />
+        <input autoFocus data-focus className="input mt-3 !h-12 text-lg tabular-nums" inputMode="decimal" placeholder="Other amount" maxLength={9} value={text} onChange={(e) => setText(e.target.value)} aria-label="Amount given" />
         <div className={`mt-4 flex items-center justify-between rounded-2xl p-4 ${short ? 'bg-bad/10 text-bad' : 'bg-ok/15 text-ok'}`}><span className="font-semibold">{short ? 'Not enough' : 'Change to give'}</span><span className="serif text-3xl">{given === null ? '—' : rs(Math.abs(given - total))}</span></div>
         <div className="mt-3"><ErrorNote error={error} /></div>
         <Button type="submit" className="mt-4 !h-14 w-full text-base" busy={busy} disabled={short}>Finish order</Button>
@@ -474,82 +474,6 @@ function CashDialog({ total, busy, error, onClose, onDone }: { total: number; bu
   );
 }
 
-const optionClass = (on: boolean) => `flex min-h-12 items-center gap-2 rounded-2xl border-2 px-4 py-2 text-left text-sm font-medium transition disabled:opacity-35 ${on ? 'border-acc bg-acc/10 text-acc' : 'border-line hover:border-warn'}`;
-
-function OptionPicker({ product, category, method, onClose, onAdd }: { product: Product; category: string; method: string; onClose: () => void; onAdd: (ids: string[], detail: string) => void }) {
-  const [picks, setPicks] = useState<Record<string, string[]>>(() =>
-    Object.fromEntries(product.optionGroups.map((g) => [g.id, g.minSelect >= 1 && g.maxSelect === 1 && g.options[0] ? [g.options.find((o) => o.available && (!o.dineInOnly || method === 'dinein'))?.id ?? ''] : []])),
-  );
-  const missing = product.optionGroups.find((g) => (picks[g.id]?.filter(Boolean).length ?? 0) < g.minSelect);
-  const toggle = (gid: string, min: number, max: number, id: string) =>
-    setPicks((cur) => {
-      const now = cur[gid] ?? [];
-      if (max === 1) return { ...cur, [gid]: now[0] === id && min === 0 ? [] : [id] };
-      if (now.includes(id)) return { ...cur, [gid]: now.filter((x) => x !== id) };
-      return now.length >= max ? cur : { ...cur, [gid]: [...now, id] };
-    });
-  const ids = Object.values(picks).flat().filter(Boolean);
-  const names = product.optionGroups.flatMap((g) => g.options.filter((o) => ids.includes(o.id)).map((o) => o.name));
-  const price = product.basePrice + product.optionGroups.reduce((n, g) => { const on = g.options.filter((o) => picks[g.id]?.includes(o.id)); return n + (on.length ? (g.flatPrice ?? on.reduce((m, o) => m + o.priceDelta, 0)) : 0); }, 0);
-  return (
-    <Modal open onClose={onClose} title={product.name} width="max-w-2xl">
-      <div className="grid gap-6 sm:grid-cols-[200px_1fr]">
-        <Photo slug={product.slug} imageKey={product.imageKey} imageUrl={product.imageUrl} category={category} name={product.name} className="aspect-square w-full rounded-[24px] max-sm:hidden" />
-        <div>
-          {product.optionGroups.map((g) => (
-            <fieldset key={g.id} className="mb-5">
-              <legend className="mb-2 text-sm font-semibold">{g.name} <span className="font-normal text-mute">{g.maxSelect > 1 ? `· up to ${g.maxSelect}` : ''}{g.flatPrice !== null ? ` · ${rs(g.flatPrice)} for any` : ''}</span></legend>
-              <div className="flex flex-wrap gap-2">
-                {g.options.map((o) => {
-                  const on = Boolean(picks[g.id]?.includes(o.id));
-                  return (
-                    <button key={o.id} type="button" disabled={!o.available || (o.dineInOnly && method !== 'dinein')} aria-pressed={on} onClick={() => toggle(g.id, g.minSelect, g.maxSelect, o.id)} className={optionClass(on)}>
-                      {on && <Check size={16} strokeWidth={3} />}{o.name}{g.flatPrice === null && o.priceDelta > 0 && <span className="text-mute">+{rs(o.priceDelta)}</span>}{o.dineInOnly && <span className="text-xs text-mute">dine-in</span>}
-                    </button>
-                  );
-                })}
-              </div>
-            </fieldset>
-          ))}
-        </div>
-      </div>
-      <button type="button" className="pos-charge mt-5 flex h-14 w-full items-center justify-between rounded-2xl px-6 font-bold disabled:opacity-50" disabled={!!missing} onClick={() => onAdd(ids, names.join(' · '))}><span>{missing ? `Choose ${missing.name.toLowerCase()}` : 'Add to order'}</span><span className="tabular-nums">{rs(price)}</span></button>
-    </Modal>
-  );
-}
-
-function DealPicker({ deal, byId, onClose, onAdd }: { deal: Deal; byId: Index; onClose: () => void; onAdd: (picks: string[], large: boolean[], detail: string) => void }) {
-  const [picks, setPicks] = useState<(string | null)[]>(() => deal.slots.map((s) => (s.products.length === 1 ? s.products[0]!.id : null)));
-  const [large, setLarge] = useState<boolean[]>(() => deal.slots.map(() => false));
-  const chosen = deal.slots.map((s, i) => s.products.find((p) => p.id === picks[i]));
-  // A pick without a Large size can't be upgraded, even if the switch was on for the one before it.
-  const big = chosen.map((p, i) => Boolean(large[i] && p && p.largeExtra !== null));
-  const next = picks.findIndex((x) => !x);
-  const price = deal.price + chosen.reduce((n, p, i) => n + (p ? p.extra + (big[i] ? (p.largeExtra ?? 0) : 0) : 0), 0);
-  return (
-    <Modal open onClose={onClose} title={deal.name} width="max-w-3xl">
-      {deal.description && <p className="-mt-2 mb-5 text-sm text-mute">{deal.description}</p>}
-      {deal.slots.map((s, i) => (
-        <fieldset key={s.id} className="mb-6">
-          <legend className="mb-3 flex w-full items-center justify-between text-sm font-semibold">{s.label}{chosen[i] && chosen[i].largeExtra !== null && <button type="button" aria-pressed={big[i]} onClick={() => setLarge((c) => c.map((x, j) => (j === i ? !x : x)))} className={`rounded-full border-2 px-3 py-1 text-xs ${big[i] ? 'border-acc bg-acc text-onacc' : 'border-line'}`}>Large +{rs(chosen[i].largeExtra)}</button>}</legend>
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-            {s.products.map((p) => {
-              const hit = byId.get(p.id);
-              const on = picks[i] === p.id;
-              return (
-                <button key={p.id} type="button" aria-pressed={on} onClick={() => setPicks((c) => c.map((x, j) => (j === i ? p.id : x)))} className={`flex items-center gap-3 rounded-2xl border-2 p-2 text-left text-sm font-medium transition ${on ? 'border-acc bg-acc/10' : 'border-line hover:border-warn'}`}>
-                  <Photo slug={hit?.p.slug ?? ''} imageKey={hit?.p.imageKey ?? null} imageUrl={hit?.p.imageUrl ?? null} category={hit?.c.key ?? ''} name="" className="size-12 rounded-xl" />
-                  <span className="min-w-0 leading-tight">{p.name}{p.extra > 0 && <span className="mt-0.5 block text-xs text-caramel">+{rs(p.extra)}</span>}</span>
-                </button>
-              );
-            })}
-          </div>
-        </fieldset>
-      ))}
-      <button type="button" className="pos-charge flex h-14 w-full items-center justify-between rounded-2xl px-6 font-bold disabled:opacity-50" disabled={next >= 0} onClick={() => onAdd(picks as string[], big, chosen.map((p, i) => `${p!.name}${big[i] ? ' (Large)' : ''}`).join(' · '))}><span>{next >= 0 ? `Choose ${deal.slots[next]!.label.toLowerCase()}` : 'Add deal'}</span><span className="tabular-nums">{rs(price)}</span></button>
-    </Modal>
-  );
-}
 
 /** A printable receipt (80 mm roll). The browser's print dialog sends it to the counter printer. */
 function Receipt({ order, onClose }: { order: PosOrder; onClose: () => void }) {
@@ -563,8 +487,9 @@ function Receipt({ order, onClose }: { order: PosOrder; onClose: () => void }) {
         <p className="text-center">{i?.branchName}</p>
         <p className="text-center">{i?.branchAddress}</p>
         {i?.supportPhone && <p className="text-center">{i.supportPhone}</p>}
+        {i?.documents.receiptHeader && <p className="whitespace-pre-line text-center">{i.documents.receiptHeader}</p>}
         {(i?.ntn || i?.srbNumber) && <p className="text-center">{i.ntn && `NTN ${i.ntn}`}{i.ntn && i.srbNumber ? ' · ' : ''}{i.srbNumber && `SRB ${i.srbNumber}`}</p>}
-        <p className="mt-2 border-t border-dashed border-black pt-2">{order.number} · {order.method === 'dinein' ? 'Dine-in' : 'Takeaway'}</p>
+        <p className="mt-2 border-t border-dashed border-black pt-2">{order.number} · {placeName(order.channel, order.method)}{order.sourceRef ? ` · ${order.sourceRef}` : ''}</p>
         <p>{new Date(order.createdAt).toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}</p>
         <div className="mt-2 border-t border-dashed border-black pt-2">
           {order.items.map((it, k) => (

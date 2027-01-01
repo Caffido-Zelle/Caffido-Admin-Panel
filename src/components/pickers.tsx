@@ -188,7 +188,7 @@ export function Select({ children, search, ...p }: Common & { children: ReactNod
         {searchable && (
           <div className="flex items-center gap-2 border-b border-line px-3">
             <Search size={15} className="text-mute" />
-            <input autoFocus value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }} onKeyDown={keys} placeholder="Search" aria-label="Search options" aria-controls={uid} className="h-11 w-full bg-transparent text-sm outline-none" />
+            <input autoFocus data-focus value={q} onChange={(e) => { setQ(e.target.value); setAt(0); }} onKeyDown={keys} placeholder="Search" aria-label="Search options" aria-controls={uid} className="h-11 w-full bg-transparent text-sm outline-none" />
           </div>
         )}
         <div ref={list} id={uid} role="listbox" aria-label={p['aria-label']} className="max-h-72 min-w-44 overflow-y-auto overscroll-contain p-1.5">

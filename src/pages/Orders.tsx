@@ -3,7 +3,9 @@ import { Bike, Phone, Search, Store, Utensils, Wifi, WifiOff } from 'lucide-reac
 import { useState } from 'react';
 import { Badge, Button, Empty, ErrorNote, Modal, PageHead, Seg } from '@/components/ui';
 import { api, ok, type StaffOrder } from '@/lib/api';
+import { OrderActions, RefundDialog, TakePayment } from '@/components/OrderActions';
 import { ago, rs, statusLabel, when } from '@/lib/format';
+import { paymentName, placeName } from '@/lib/money';
 import { useLiveOrders } from '@/lib/live';
 import { useSession } from '@/lib/session';
 import { OrderRoute } from './Routes';
@@ -12,13 +14,13 @@ import { DateInput, Select } from '@/components/pickers';
 type Status = StaffOrder['status'];
 /** The next useful step for each status. The API's state machine is the authority; these are just the buttons. */
 const NEXT: Partial<Record<Status, { to: Status; label: string }[]>> = {
-  pending_confirmation: [{ to: 'placed', label: 'Confirmed by phone' }, { to: 'cancelled', label: 'Cancel' }],
-  placed: [{ to: 'accepted', label: 'Accept' }, { to: 'cancelled', label: 'Reject' }],
+  pending_confirmation: [{ to: 'placed', label: 'Confirmed by phone' }],
+  placed: [{ to: 'accepted', label: 'Accept' }],
   accepted: [{ to: 'preparing', label: 'Start preparing' }],
   preparing: [{ to: 'ready', label: 'Ready' }],
 };
 const nextFor = (o: StaffOrder) => {
-  if (o.status === 'ready') return o.method === 'delivery' ? [{ to: 'out_for_delivery' as Status, label: 'Out for delivery' }] : [{ to: 'collected' as Status, label: 'Collected' }];
+  if (o.status === 'ready') return o.method === 'delivery' && o.channel !== 'foodpanda' ? [{ to: 'out_for_delivery' as Status, label: 'Out for delivery' }] : [{ to: 'collected' as Status, label: o.channel === 'foodpanda' ? 'Given to Foodpanda' : 'Collected' }];
   if (o.status === 'out_for_delivery') return [{ to: 'delivered' as Status, label: 'Delivered' }];
   return NEXT[o.status] ?? [];
 };
@@ -67,11 +69,17 @@ function LiveBoard() {
     },
     onError: setErr,
   });
+  // An order that isn't paid asks for the money before it is handed over.
+  const [refunding, setRefunding] = useState<StaffOrder | null>(null);
+  const [paying, setPaying] = useState<{ order: StaffOrder; to: Status } | null>(null);
+  const go = (o: StaffOrder, to: Status) => (o.due > 0 && (to === 'collected' || to === 'delivered') && can('orders.create.pos') ? setPaying({ order: o, to }) : move.mutate({ id: o.id, to }));
   const orders = q.data ?? [];
   return (
     <>
       <ErrorNote error={q.error ?? err} />
       {routeOf && <OrderRoute id={routeOf.id} number={routeOf.number} onClose={() => setRouteOf(null)} />}
+      {refunding && <RefundDialog order={refunding} onClose={() => setRefunding(null)} onDone={() => setRefunding(null)} />}
+      {paying && <TakePayment order={paying.order} onClose={() => setPaying(null)} onDone={() => { move.mutate({ id: paying.order.id, to: paying.to }); setPaying(null); }} />}
       {orders.length === 0 && !q.isPending ? (
         <Empty>No open orders right now.</Empty>
       ) : (
@@ -87,11 +95,11 @@ function LiveBoard() {
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <p className="font-semibold">{o.number}</p>
-                          <p className="flex items-center gap-1.5 text-xs text-mute"><MethodIcon m={o.method} /> {statusLabel(o.method)} · {o.channel.toUpperCase()} · {ago(o.createdAt)}</p>
+                          <p className="flex items-center gap-1.5 text-xs text-mute"><MethodIcon m={o.method} /> {placeName(o.channel, o.method)}{o.sourceRef ? ` ${o.sourceRef}` : ''} · {ago(o.createdAt)}</p>
                         </div>
                         <div className="text-right">
                           <p className="font-semibold">{rs(o.total)}</p>
-                          <Badge tone={o.paymentStatus === 'paid' ? 'ok' : 'mute'}>{statusLabel(o.paymentStatus)}</Badge>
+                          <Badge tone={o.paymentStatus === 'paid' ? 'ok' : o.due > 0 ? 'warn' : 'mute'}>{o.paymentStatus === 'paid' && o.paidBy.length ? o.paidBy.map(paymentName).join(', ') : statusLabel(o.paymentStatus)}</Badge>
                         </div>
                       </div>
                       {o.status === 'pending_confirmation' && <p className="mt-2 text-xs font-semibold text-warn">First cash delivery from this number. Call to confirm before starting.</p>}
@@ -110,15 +118,17 @@ function LiveBoard() {
                       {o.note && <p className="mt-2 rounded-lg bg-acc/10 px-2 py-1 text-xs">Note: {o.note}</p>}
                       {o.scheduledFor && <p className="mt-2 text-xs text-acc">Scheduled for {new Date(o.scheduledFor).toLocaleTimeString('en-PK', { hour: 'numeric', minute: '2-digit' })}</p>}
                       {o.status === 'out_for_delivery' && can('dispatch.manage') && <button type="button" onClick={() => setRouteOf(o)} className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-acc hover:underline"><Bike size={14} /> Follow the route</button>}
+                      {(o.edited || o.staffDiscount) && <p className="mt-2 text-xs font-semibold text-caramel">{[o.edited && 'Changed after it was placed', o.staffDiscount && `Discount ${rs(o.staffDiscount.amount)}`].filter(Boolean).join(' · ')}</p>}
                       {can('orders.transition') && (
                         <div className="mt-3 flex flex-wrap gap-2">
-                          {nextFor(o).map((n) => (
-                            <Button key={n.to} tone={n.to === 'cancelled' ? 'ghost' : 'primary'} className="h-9" busy={move.isPending && move.variables?.id === o.id && move.variables.to === n.to} onClick={() => move.mutate({ id: o.id, to: n.to })}>
+                          {nextFor(o).filter((n) => o.next.includes(n.to)).map((n) => (
+                            <Button key={n.to} tone={n.to === 'cancelled' ? 'ghost' : 'primary'} className="h-9" busy={move.isPending && move.variables?.id === o.id && move.variables.to === n.to} onClick={() => go(o, n.to)}>
                               {n.label}
                             </Button>
                           ))}
                         </div>
                       )}
+                      {can('orders.transition') && <div className="mt-2 border-t border-line pt-2"><OrderActions order={o} onCancelled={(x) => x.refundable > 0 && setRefunding(x)} /></div>}
                     </article>
                   ))}
                 </div>
@@ -143,6 +153,7 @@ function History() {
   const [search, setSearch] = useState('');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<HistoryOrder | null>(null);
+  const [refunding, setRefunding] = useState<HistoryOrder | null>(null);
   const day = (d: string, end = false) => (d ? new Date(`${d}T${end ? '23:59:59' : '00:00:00'}+05:00`).toISOString() : undefined);
   const list = useInfiniteQuery({
     queryKey: ['history', branchId, status, from, to, q],
@@ -192,7 +203,7 @@ function History() {
                 <td className="border-b border-line/70 px-3 py-3 font-semibold">{o.number}</td>
                 <td className="border-b border-line/70 px-3 py-3 text-mute">{when(o.createdAt)}</td>
                 <td className="border-b border-line/70 px-3 py-3">{o.customer?.name ?? <span className="text-mute">{o.channel === 'pos' ? 'Walk-in' : '—'}</span>}</td>
-                <td className="border-b border-line/70 px-3 py-3">{statusLabel(o.method)} · {o.channel.toUpperCase()}</td>
+                <td className="border-b border-line/70 px-3 py-3">{placeName(o.channel, o.method)}</td>
                 <td className="border-b border-line/70 px-3 py-3 text-mute">{o.items.reduce((n, i) => n + i.quantity, 0)}</td>
                 <td className="border-b border-line/70 px-3 py-3 font-semibold">{rs(o.total)}</td>
                 <td className="border-b border-line/70 px-3 py-3"><Badge tone={o.status === 'cancelled' ? 'bad' : ['delivered', 'collected'].includes(o.status) ? 'ok' : 'warn'}>{statusLabel(o.status)}</Badge></td>
@@ -204,9 +215,11 @@ function History() {
       {rows.length === 0 && !list.isPending && <p className="py-10 text-center text-sm text-mute">No orders match.</p>}
       {list.hasNextPage && <Button tone="ghost" className="mt-4" busy={list.isFetchingNextPage} onClick={() => void list.fetchNextPage()}>Load more</Button>}
       {routeOf && <OrderRoute id={routeOf.id} number={routeOf.number} onClose={() => setRouteOf(null)} />}
+      {refunding && <RefundDialog order={refunding} onClose={() => setRefunding(null)} onDone={(x) => { setRefunding(null); setOpen(x); void list.refetch(); }} />}
       {open && (
         <Modal open onClose={() => setOpen(null)} title={`${open.number} · ${statusLabel(open.status)}`}>
-          <p className="text-sm text-mute">{when(open.createdAt)} · {statusLabel(open.method)} · {open.channel.toUpperCase()} · {statusLabel(open.paymentStatus)}</p>
+          <p className="text-sm text-mute">{when(open.createdAt)} · {placeName(open.channel, open.method)}{open.sourceRef ? ` ${open.sourceRef}` : ''} · {statusLabel(open.paymentStatus)}{open.paidBy.length ? ` (${open.paidBy.map(paymentName).join(', ')})` : ''}</p>
+          {open.cancelReason && <p className="mt-1 text-sm text-bad">Cancelled: {open.cancelReason}</p>}
           {open.customer && (
             <div className="mt-3 rounded-xl bg-sunk px-3 py-2 text-sm">
               <b>{open.customer.name}</b>
@@ -230,7 +243,8 @@ function History() {
             {open.deliveryFee > 0 && <div className="flex justify-between"><dt className="text-mute">Delivery</dt><dd>{rs(open.deliveryFee)}</dd></div>}
             <div className="flex justify-between font-semibold"><dt>Total</dt><dd>{rs(open.total)}</dd></div>
           </dl>
-          {open.method === 'delivery' && can('dispatch.manage') && <Button tone="ghost" className="mt-4 w-full" onClick={() => { setRouteOf(open); setOpen(null); }}><Bike size={16} /> See the delivery route</Button>}
+          {can('orders.transition') && <div className="mt-4 border-t border-line pt-4"><OrderActions order={open} onDone={setOpen} onCancelled={(x) => x.refundable > 0 && setRefunding(x)} /></div>}
+          {open.method === 'delivery' && open.channel !== 'foodpanda' && can('dispatch.manage') && <Button tone="ghost" className="mt-4 w-full" onClick={() => { setRouteOf(open); setOpen(null); }}><Bike size={16} /> See the delivery route</Button>}
         </Modal>
       )}
     </section>

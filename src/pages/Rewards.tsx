@@ -1,3 +1,4 @@
+import { ItemScope, scopeEmpty } from '@/components/ItemScope';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Gift, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import { type ReactNode, useEffect, useState } from 'react';
@@ -7,7 +8,8 @@ import { Badge, Button, ErrorNote, Field, Modal, PageHead, Seg, Toggle } from '@
 import { api, ok, type Rewards, type RewardsConfig, type Voucher } from '@/lib/api';
 import { rs, toPaisa, toRupeeText } from '@/lib/format';
 
-type Categories = Rewards['categories'];
+/** The menu a reward can cover: categories and their items. */
+type Categories = { cats: Rewards['categories']; items: Rewards['products'] };
 type Set = (patch: Partial<RewardsConfig>) => void;
 interface Tab { c: RewardsConfig; set: Set; cats: Categories }
 const TABS = [
@@ -52,7 +54,7 @@ export function RewardsPage() {
 
   const set: Set = (patch) => { save.reset(); if (c) setDraft({ ...c, ...patch }); };
   const l = q.data?.last30;
-  const props = c && q.data ? { c, set, cats: q.data.categories } : null;
+  const props = c && q.data ? { c, set, cats: { cats: q.data.categories, items: q.data.products } } : null;
   return (
     <div className="pb-20">
       <PageHead title="Rewards & games" sub="Beans, prizes and games in the app" />
@@ -133,7 +135,7 @@ function Remove({ label, onClick }: { label: string; onClick: () => void }) {
 
 const KIND = { pct: '% off', flat: 'Rs. off', free: 'Free item', ship: 'Free delivery' } as const;
 const WHERE = { both: 'App and café', app: 'App only', store: 'Café only' } as const;
-const NEW_VOUCHER: Voucher = { title: '10% off', description: '', kind: 'pct', value: 10, categoryKeys: [], minSubtotal: null, usableAt: 'both', days: 7 };
+const NEW_VOUCHER: Voucher = { title: '10% off', description: '', kind: 'pct', value: 10, categoryKeys: [], productIds: [], exceptIds: [], minSubtotal: null, usableAt: 'both', days: 7 };
 const worth = (v: Voucher) => (v.kind === 'pct' ? `${v.value}% off` : v.kind === 'flat' ? `${rs(v.value)} off` : v.kind === 'free' ? `Up to ${rs(v.value)}` : 'Delivery');
 
 /** One prize as a line, with its editor behind it. */
@@ -159,7 +161,7 @@ function Prize({ v, cats, onChange, onRemove }: { v: Voucher | null; cats: Categ
 function VoucherDialog({ start, cats, onClose, onDone }: { start: Voucher; cats: Categories; onClose: () => void; onDone: (v: Voucher) => void }) {
   const [v, setV] = useState(start);
   const put = (p: Partial<Voucher>) => setV((x) => ({ ...x, ...p }));
-  const kind = (k: Voucher['kind']) => put({ kind: k, value: k === 'pct' ? 10 : k === 'ship' ? 0 : 10_000, ...(k === 'ship' ? { usableAt: 'app' as const, categoryKeys: [] } : {}), ...(k === 'free' ? {} : { categoryKeys: [] }) });
+  const kind = (k: Voucher['kind']) => put({ kind: k, value: k === 'pct' ? 10 : k === 'ship' ? 0 : 10_000, ...(k === 'ship' ? { usableAt: 'app' as const, categoryKeys: [], productIds: [], exceptIds: [] } : {}) });
   return (
     <Modal open onClose={onClose} title="Reward" width="max-w-xl">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); e.stopPropagation(); onDone({ ...v, title: v.title.trim(), description: v.description.trim() }); }}>
@@ -175,22 +177,16 @@ function VoucherDialog({ start, cats, onClose, onDone }: { start: Voucher; cats:
           {v.kind !== 'ship' && <Field label="Works in"><Select className="input" value={v.usableAt} onChange={(e) => put({ usableAt: e.target.value as Voucher['usableAt'] })}>{Object.entries(WHERE).map(([k, t]) => <option key={k} value={k}>{t}</option>)}</Select></Field>}
           <Rupees label="Smallest order (Rs.)" optional value={v.minSubtotal} onChange={(minSubtotal) => put({ minSubtotal })} hint="Empty for any order." />
         </div>
-        {v.kind === 'free' && (
+        {v.kind !== 'ship' && (
           <fieldset>
-            <legend className="mb-2 text-sm font-medium">Items from</legend>
-            <div className="flex flex-wrap gap-2">
-              <Chip on={v.categoryKeys.length === 0} onClick={() => put({ categoryKeys: [] })}>Whole menu</Chip>
-              {cats.map((c) => { const on = v.categoryKeys.includes(c.key); return <Chip key={c.key} on={on} onClick={() => put({ categoryKeys: on ? v.categoryKeys.filter((k) => k !== c.key) : [...v.categoryKeys, c.key] })}>{c.name}</Chip>; })}
-            </div>
+            <legend className="mb-2 text-sm font-medium">Works on</legend>
+            <ItemScope value={v} onChange={put} cats={cats.cats} items={cats.items} />
           </fieldset>
         )}
         <div className="flex justify-end gap-2 pt-2"><Button tone="ghost" onClick={onClose}>Cancel</Button><Button type="submit">Use this reward</Button></div>
       </form>
     </Modal>
   );
-}
-function Chip({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
-  return <button type="button" aria-pressed={on} onClick={onClick} className={`h-9 rounded-full border px-3.5 text-xs font-semibold transition ${on ? 'border-acc bg-acc text-onacc' : 'border-line text-mute hover:border-warn hover:text-ink'}`}>{children}</button>;
 }
 
 // ---------------------------------------------------------------- tabs
@@ -251,8 +247,8 @@ function WelcomeStep({ s, first, cats, onChange, onRemove }: { s: Step; first: b
       </div>
       <fieldset className="mt-4">
         <legend className="mb-2 text-sm font-medium">Works on</legend>
-        <div className="flex flex-wrap gap-2">{cats.map((c) => { const on = s.categoryKeys.includes(c.key); return <Chip key={c.key} on={on} onClick={() => change({ categoryKeys: on ? s.categoryKeys.filter((k) => k !== c.key) : [...s.categoryKeys, c.key] })}>{c.name}</Chip>; })}</div>
-        {s.categoryKeys.length === 0 && <p role="alert" className="mt-2 text-xs text-bad">Choose at least one.</p>}
+        <ItemScope value={s} onChange={change} cats={cats.cats} items={cats.items} wholeMenu={false} />
+        {scopeEmpty(s) && <p role="alert" className="mt-2 text-xs text-bad">Choose at least one.</p>}
       </fieldset>
       {!first && <div className="mt-4 border-t border-line pt-4"><Switch title="Same voucher as the one before" text="The offer changes on this date. Using either one uses both." checked={s.withPrevious} onChange={(withPrevious) => change({ withPrevious })} /></div>}
     </section>

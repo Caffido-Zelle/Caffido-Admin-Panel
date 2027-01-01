@@ -156,7 +156,7 @@ function CashModal({ o, busy, error, onClose, onSave }: { o: DispatchOrder; busy
       <form className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (p !== null) onSave(p); }}>
         <p className="text-sm">Cash due: <b>{rs(o.cashDue)}</b></p>
         <Field label="Cash collected (Rs.)" hint={p !== null && p < o.cashDue ? 'Less than due: the order stays unpaid for a manager to follow up.' : undefined}>
-          <input className="input" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} autoFocus />
+          <input className="input" inputMode="decimal" value={v} onChange={(e) => setV(e.target.value)} autoFocus data-focus />
         </Field>
         <ErrorNote error={error} />
         <div className="flex justify-end gap-2"><Button tone="ghost" onClick={onClose}>Cancel</Button><Button type="submit" busy={busy} disabled={p === null}>Confirm delivery</Button></div>

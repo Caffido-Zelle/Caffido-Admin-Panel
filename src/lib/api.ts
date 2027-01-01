@@ -142,6 +142,11 @@ export const removeAppPopupImage = async () => ok(await api.DELETE('/admin/app-p
 export const removeCategoryImage = async (id: string) => ok(await api.DELETE('/admin/categories/{id}/image', { params: { path: { id } } }));
 export const uploadCounterImage = async (file: File) =>
   ok(await api.PUT('/admin/settings/counter-image', { body: file as unknown as string, bodySerializer: (b: unknown) => b as BodyInit, headers: { 'Content-Type': file.type } }));
+export type SettingsData = Ok<'/admin/settings', 'get'>;
+/** Logo on A4 reports and invoices. */
+export const uploadLogo = async (file: File) =>
+  ok(await api.PUT('/admin/settings/logo', { body: file as unknown as string, bodySerializer: (b: unknown) => b as BodyInit, headers: { 'Content-Type': file.type } }));
+export const removeLogo = async () => ok(await api.DELETE('/admin/settings/logo'));
 export const removeCounterImage = async () => ok(await api.DELETE('/admin/settings/counter-image'));
 /** Uploads a picture for a website page; returns its key (media:…) to put in the page. */
 export const uploadSiteImage = async (file: File) =>

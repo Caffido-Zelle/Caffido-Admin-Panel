@@ -8,7 +8,7 @@ import { type AdminMenu, api, ok, removeProductImage, uploadProductImage } from 
 import { rs, toPaisa, toRupeeText } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { removeCategoryImage, uploadCategoryImage } from '@/lib/api';
-import { channelProblem, ChannelPrices, fromChannelDraft, toChannelDraft } from '@/components/ChannelPrices';
+import { channelProblem, ChannelPrices, placesNote, fromChannelDraft, toChannelDraft } from '@/components/ChannelPrices';
 import { PhotoField } from '@/components/PhotoField';
 import { Select } from '@/components/pickers';
 
@@ -174,14 +174,16 @@ function AppDiscount({ value, onChanged }: { value: number; onChanged: () => voi
 
 /** What differs from the regular price, under it. */
 function ChannelNote({ p, pct }: { p: Product; pct: number }) {
-  const off = (c: 'counter' | 'web' | 'app') => !p.channels.includes(c);
+  const on = (c: string) => p.places.some((x) => x.startsWith(`${c}:`));
   const app = p.priceApp ?? (pct ? Math.round((p.basePrice * (100 - pct)) / 10_000) * 100 : null);
   const bits = [
-    off('counter') ? 'not at counter' : p.priceCounter !== null ? `counter ${rs(p.priceCounter)}` : null,
-    off('web') ? 'not on website' : p.priceWeb !== null ? `web ${rs(p.priceWeb)}` : null,
-    off('app') ? 'not in app' : app !== null ? `app ${rs(app)}` : null,
+    on('counter') && p.priceCounter !== null ? `counter ${rs(p.priceCounter)}` : null,
+    on('web') && p.priceWeb !== null ? `web ${rs(p.priceWeb)}` : null,
+    on('app') && app !== null ? `app ${rs(app)}` : null,
+    on('foodpanda') && p.priceFoodpanda !== null ? `Foodpanda ${rs(p.priceFoodpanda)}` : null,
   ].filter(Boolean);
-  return bits.length ? <span className="block text-xs font-normal text-mute">{bits.join(' · ')}</span> : null;
+  const where = placesNote(p.places);
+  return bits.length || where ? <span className="block text-xs font-normal text-mute">{bits.join(' · ')}{where && <span className="block text-caramel">{where}</span>}</span> : null;
 }
 
 function ProductEditor({ menu, product, defaultCategory, onClose, onSaved, onPhotoChanged }: { menu: AdminMenu; product: Product | null; defaultCategory: string; onClose: () => void; onSaved: () => void; onPhotoChanged: () => void }) {
@@ -213,13 +215,13 @@ function ProductEditor({ menu, product, defaultCategory, onClose, onSaved, onPho
       }
       const made = ok(await api.POST('/admin/products', { body: { name: name.trim(), description: description.trim(), basePrice: paisa, categoryId, station, optionGroupIds: groups } }));
       const own = fromChannelDraft(sold);
-      if (own.channels.length < 3 || own.priceCounter !== null || own.priceWeb !== null || own.priceApp !== null) ok(await api.PATCH('/admin/products/{id}', { params: { path: { id: made.id } }, body: own }));
+      if (JSON.stringify(own) !== JSON.stringify(fromChannelDraft(toChannelDraft(null)))) ok(await api.PATCH('/admin/products/{id}', { params: { path: { id: made.id } }, body: own }));
       return made;
     },
     onSuccess: onSaved,
   });
   return (
-    <Modal open onClose={onClose} title={product ? `Edit ${product.name}` : 'New item'}>
+    <Modal open onClose={onClose} title={product ? `Edit ${product.name}` : 'New item'} width="max-w-2xl">
       <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(); }}>
         <Field label="Name"><input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} required /></Field>
         <Field label="Description" hint="Shown on the website and app. Optional."><textarea className="input min-h-20" value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} /></Field>

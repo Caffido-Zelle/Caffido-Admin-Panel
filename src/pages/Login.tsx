@@ -65,7 +65,7 @@ export function Login({ onDone }: { onDone: () => void }) {
         ) : step.kind === 'password' ? (
           <form onSubmit={submitPassword} className="space-y-4">
             <Field label="Email">
-              <input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoFocus />
+              <input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={254} required autoFocus data-focus />
             </Field>
             <Field label="Password">
               <input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} maxLength={256} required />

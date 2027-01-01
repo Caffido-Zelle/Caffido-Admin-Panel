@@ -8,9 +8,10 @@ import { PhotoField } from '@/components/PhotoField';
 import { toPaisa, toRupeeText } from '@/lib/format';
 import { useSession } from '@/lib/session';
 import { DeliverySettings } from './Delivery';
+import { ApprovalSettings, DocumentsSettings } from './SettingsMoney';
 import { IntegrationsPage } from './Integrations';
 
-type Tab = 'delivery' | 'automation' | 'security' | 'integrations' | 'general';
+type Tab = 'delivery' | 'automation' | 'security' | 'integrations' | 'general' | 'documents' | 'approvals';
 type Settings = Awaited<ReturnType<typeof load>>;
 const load = async () => ok(await api.GET('/admin/settings'));
 
@@ -39,7 +40,7 @@ export function SettingsPage() {
     ...(can('branches.manage') ? [{ value: 'delivery', label: 'Delivery & pickup' }] : []),
     ...(can('settings.manage') ? [{ value: 'automation', label: 'Automation' }, { value: 'security', label: 'Security' }] : []),
     ...(can('integrations.manage') ? [{ value: 'integrations', label: 'Integrations' }] : []),
-    ...(can('settings.manage') ? [{ value: 'general', label: 'General' }] : []),
+    ...(can('settings.manage') ? [{ value: 'documents', label: 'Reports & invoices' }, { value: 'approvals', label: 'Approvals' }, { value: 'general', label: 'General' }] : []),
   ] as { value: Tab; label: string }[];
   const shown = tabs.some((t) => t.value === tab) ? tab : (tabs[0]?.value ?? 'integrations');
   return (
@@ -52,6 +53,8 @@ export function SettingsPage() {
       {shown === 'automation' && q.data && <Automation s={q.data} />}
       {shown === 'security' && q.data && <Security key={JSON.stringify(q.data.security)} s={q.data} />}
       {shown === 'integrations' && <IntegrationsPage embedded />}
+      {shown === 'documents' && q.data && <DocumentsSettings s={q.data} />}
+      {shown === 'approvals' && q.data && <ApprovalSettings s={q.data} />}
       {shown === 'general' && q.data && <General key={JSON.stringify(q.data.general)} s={q.data} />}
     </>
   );

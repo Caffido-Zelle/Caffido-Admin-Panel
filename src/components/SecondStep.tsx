@@ -20,7 +20,7 @@ export function CodeInput({ value, onChange, digitsOnly = false }: { value: stri
       value={value}
       onChange={(e) => onChange(digitsOnly ? e.target.value.replace(/\D/g, '') : e.target.value.toUpperCase().replace(/[^A-Z0-9 -]/g, ''))}
       aria-label="Code"
-      autoFocus
+      autoFocus data-focus
     />
   );
 }

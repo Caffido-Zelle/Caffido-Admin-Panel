@@ -90,7 +90,7 @@ function AddCity({ have, onClose, onAdded }: { have: string[]; onClose: () => vo
     <Modal open onClose={onClose} title="Add a city">
       <div className="relative">
         <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mute" />
-        <input autoFocus className="input !pl-10" placeholder="Search cities in Pakistan, or type a new one" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} aria-label="City" />
+        <input autoFocus data-focus className="input !pl-10" placeholder="Search cities in Pakistan, or type a new one" value={q} maxLength={60} onChange={(e) => setQ(e.target.value)} aria-label="City" />
       </div>
       <div className="mt-3 max-h-80 overflow-y-auto">
         {list.map((c) => (
@@ -238,7 +238,7 @@ function AddAreas({ city, branches, onClose }: { city: City; branches: Branch[];
         <div>
           <div className="relative">
             <Search size={16} className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-mute" />
-            <input autoFocus className="input !pl-10" placeholder="Search areas, or type a new one and press Enter" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOwn(); } }} aria-label="Area" />
+            <input autoFocus data-focus className="input !pl-10" placeholder="Search areas, or type a new one and press Enter" value={q} maxLength={80} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addOwn(); } }} aria-label="Area" />
           </div>
           <div className="mt-3 flex max-h-56 flex-wrap content-start gap-2 overflow-y-auto">
             {canAddOwn && <button type="button" onClick={addOwn} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-dashed border-acc px-3.5 text-sm font-semibold text-acc"><Plus size={14} /> Add “{term}”</button>}
